@@ -12,3 +12,6 @@
 
 ## Postcards from Open Range
 - Added four optional illustrated story cards, available from Farm goal and Help. Existing milestones unlock the later cards; no cutscenes or new save fields.
+
+## Item descriptions
+- Hover or focus seeds, buildings, bots, or resources for a readable description. Hover placed buildings and growing crops to identify them; on touch, tap a catalog item for details or use Inspect on the farm.
