@@ -174,6 +174,13 @@ nav button.active,nav button.active:hover:not(:disabled){background:#276749;colo
 .tutorial-locked li{padding:4px 0}
 .tutorial-locked small{display:block;color:#73573b}
 @media(max-width:420px){.tutorial-card{padding:12px}.tutorial-card .tutorial-pictures canvas{width:57px}}
+
+/* Home cards name the benefit before the player starts placement. */
+.home-benefit{display:block;color:#366343;font-size:11px;line-height:1.2;margin:2px 0}
+.home-lesson{border-color:#9eac61;background:#e6edbd}
+.home-lesson svg{color:#476a3d}
+.home-preview h3{font-size:21px}
+.home-preview p+p{margin-top:8px}
 </style>
 <link rel="icon" href="data:,">
 </head>
@@ -2803,7 +2810,7 @@ return {founderName,storyPages}
 
 // ui/tutorial.mjs
 const module16=(()=>{
-const {campaign,nameOf,parcelsFor}=module2
+const {builds,campaign,nameOf,parcelsFor,referenceResidents}=module2
 const {ready}=module3
 const {locked,price}=module4
 const {founderName}=module15
@@ -2817,11 +2824,27 @@ function tutorialSteps(worker,seed,converter,parts,fuel){
 }
 
 
+const homeRoles={
+ inn:['Extra farmhand','Waters crops, harvests, loads the converter and builds ordinary projects. Useful when Bramble can’t keep up on his own.'],
+ shop:['Bot upgrades','Runs the converter and unlocks speed, range and capacity upgrades for your bots. Buy this when you already have bots worth upgrading.'],
+ studio:['Builder & decorations','Helps build projects and unlocks decorations in Garden. Pick this if you want to spend more time designing the farm.'],
+ hall:['Harvesting & statistics','Helps pick crops and unlocks farm statistics. Useful if ripe crops pile up or you want to see what your farm is producing.'],
+ apiary:['Berries & bees','Opens up berry and hive farming. Grow berries and use hives and Berry Bots to add another source of biofuel.'],
+ museum:['Fossils & livestock','Digs at excavation sites. Fossils let you add livestock, which opens the manure-to-fertilizer loop.'],
+ school:['Automatic replanting','Replants empty beds with crop signs. Buy this when you want your farm to keep sowing without tapping every empty patch.']
+}
+function homeBenefit(s,key){
+ const main=campaign(s),[label,detail]=homeRoles[key],resident=main?referenceResidents[key]:builds[key].who
+ return {label,resident,body:resident+' moves in when construction finishes. '+(main?detail:builds[key].info)}
+}
 function tutorialDeck(s){
  const main=campaign(s),converter=nameOf(s,'press'),[parts,fuel]=price(s,'spray')
  const intro=tutorialSteps(founderName(s),main?'Wheat':'Corn',converter,parts,fuel)
  return [
   ...intro.map((step,i)=>({...step,id:['plant','water','automate'][i],open:true,starter:true})),
+  {id:'homes',title:'Why build a home?',open:true,starter:true,
+   art:[['inn','A second farmhand'],['shop','Upgrade your bots'],['school','Replant automatically']],
+   body:main?'Homes recruit workers and unlock abilities. Start with Haiku if you want another pair of hands to water, harvest and build. Buy Echo’s Workshop if bot upgrades matter more. Tap any home to see its benefit and price before you place it.':'Homes recruit workers and unlock abilities. Tansy at the Tea house is a second farmhand. The Gear loft unlocks upgrades. Tap a home to see its benefit and price before you place it.'},
   {id:'fuel-trade',title:'Put biofuel to work',open:s.batches>0,need:'Make your first batch of biofuel',
    art:[['press',converter],['fuel','Fuel for charges'],['parts','Sell the surplus']],
    body:'Tap the storage counter to sell extra biofuel for Spare Parts. Leave some fuel in reserve so bots can recharge when they run out.'},
@@ -2853,13 +2876,13 @@ function unreadTutorials(s,seen,deck=tutorialDeck(s)){
  return deck.filter(x=>x.open&&!x.starter&&!(Array.isArray(keys)&&keys.includes(x.id)))
 }
 
-return {tutorialSteps,tutorialDeck,unreadTutorials}
+return {tutorialSteps,homeBenefit,tutorialDeck,unreadTutorials}
 })()
 
 // ui/view.mjs
 const module17=(()=>{
 const {storyPages,founderName}=module15
-const {tutorialDeck,unreadTutorials}=module16
+const {homeBenefit,tutorialDeck,unreadTutorials}=module16
 const {builds,crops,berries,parcelsFor,maps,badges,priorities,jobs,HZ,canVisit,campaign,routeMaps,seedKeys,nameOf,referenceJobs}=module2
 const {byId,ready,inventory,radius,maxPower,goalRequirements,waterNeed,thirsty,batchFuel,fuelWeight,growTicks,yieldOf,ripe,used,priceCharge,canCapacity}=module3
 const {available,price,harvestNeed,locked,upgradeCost,immovable}=module4
@@ -2948,13 +2971,14 @@ function catalog(s,v){
   if(v.tab==='Look')return `<div class="actions">${button('crew',svg('Bots')+' Helpers')}${button('inventory',art('store')+' Storage')}${button('goals',art('sun')+' Goals')}${button('guide','Field guide')}</div>`
   if(v.tab==='Land')return `<div class="actions">${nextParcel(s)}${button('maps',svg('Land')+' Other farms')}</div>`
   const isSeed=v.tab==='Seeds',items=isSeed?seedKeys(s).sort((a,b)=>crops[a].need-crops[b].need):keys(builds).filter(k=>builds[k].tab===v.tab&&(!campaign(s)||!['patch','bed','tower'].includes(k))&&(!berries[k]||!!berries[k].gates===campaign(s))&&(campaign(s)||k!=='converter'))
-  return items.map(k=>{
+  const homeTab=v.tab==='Homes'
+  return (homeTab?button('tutorial-step:homes',svg('Homes')+'<span><strong>Why build homes?</strong><small>Read the lesson</small></span>','Why build homes?','card home-lesson'):'')+items.map(k=>{
     const d=isSeed?crops[k]:builds[k],lock=locked(s,k),err=available(s,k)
-    const info=isSeed?seedInfo(s,k):d.info
+    const benefit=homeTab?homeBenefit(s,k):null,info=isSeed?seedInfo(s,k):benefit?.body||d.info
     const need=harvestNeed(s,k)
     const caption=lock&&d.gates?lock.split(' · ')[0]+(lock.includes(' · ')?' …':''):lock?(need>s.total?need+' grown':d.requires?builds[d.requires].name:lock.startsWith('Already')?'Placed':lock):isSeed&&!d.cost?'Free':cost(isSeed?[d.cost,0]:price(s,k))
     const name=isSeed?d.name:nameOf(s,k),description=(isSeed?info:name+' — '+info)+(err?' · '+err:'')
-    return button('choose:'+k,`${art(k,38)}<span><strong>${isSeed?d.name:nameOf(s,k)}</strong><small>${lock?svg('lock',12):''}${caption}</small></span>`,name,'card '+(v.key===k?'active ':'')+(lock?'locked':err?'short':''),false,description)
+    return button('choose:'+k,`${art(k,38)}<span><strong>${isSeed?d.name:nameOf(s,k)}</strong>${benefit?'<span class="home-benefit">'+escapeText(benefit.label)+'</span>':''}<small>${lock?svg('lock',12):''}${caption}</small></span>`,name,'card '+(v.key===k?'active ':'')+(lock?'locked':err?'short':''),false,description)
   }).join('')
 }
 function nextParcel(s){
@@ -3049,7 +3073,7 @@ function workerInfo(s,w){
 const pressInfo=s=>(campaign(s)||s.map==='steady')?'Three distinct crops combine their fuel values. Storage lists each contribution.':builds.press.info
 function book(s,v,inv){
   const page=v.book
-  const title={seed:'Seed requirements',menu:'Orchard Circuit',inventory:'Farm stores',crew:'Farmhands',goals:'Farm milestones',maps:'Choose a farm',guide:'Help and field guide',tutorial:'Farm tutorial',story:'Postcards from Open Range',restore:'Import farm'}[page]
+  const title={seed:'Seed requirements',menu:'Orchard Circuit',inventory:'Farm stores',crew:'Farmhands',goals:'Farm milestones',maps:'Choose a farm',guide:'Help and field guide',tutorial:'Farm tutorial','home-preview':'Before you build',story:'Postcards from Open Range',restore:'Import farm'}[page]
   let content=''
   if(page==='menu'){
     content=row(escapeText(s.name),button('rename','Rename'))+'<p>'+maps[s.map].name+' · '+Math.floor(s.time/HZ/60)+' min farm time</p><div class="actions">'+
@@ -3070,6 +3094,15 @@ function book(s,v,inv){
     '<h4>Badges · '+s.awards.length+' / '+badges.length+'</h4>'+badges.map(([name,goal])=>row((s.awards.includes(name)?'★ ':'☆ ')+name,goal)).join('')+
     '<h4>Harvest ledger</h4>'+seedKeys(s).map(k=>row(art(k,23)+crops[k].name,(s.counts[k]||0)+' grown · '+(locked(s,k)||'Open'))).join('')
     if(ready(s,'hall'))content+='<h4>Quill’s records</h4>'+row('Batches pressed',s.batches)+keys(s.records).map(k=>row(k,s.records[k])).join('')
+  }
+  if(page==='home-preview'){
+    const k=v.homePreview,d=builds[k],benefit=homeBenefit(s,k),err=available(s,k),existing=s.objects.find(o=>o.kind===k)
+    const status=existing?(existing.build?'Under construction':'Already built'):err||'No charge until you place it on the farm.'
+    content='<article class="tutorial-card home-preview"><h3>'+art(k,59)+escapeText(nameOf(s,k))+'</h3>'+
+      '<p><b>'+escapeText(benefit.label)+'</b></p><p>'+escapeText(benefit.body)+'</p></article>'+
+      row('Build cost · '+d.w+' × '+d.h+' tiles',cost(price(s,k)))+
+      '<p>'+escapeText(status)+'</p><div class="actions">'+button('place-home:'+k,'Choose a spot','','primary',!!err)+
+      button('tutorial-step:homes','Homes lesson')+button('close','Back to farm')+'</div>'
   }
   if(page==='seed'){
     const k=v.seed,d=crops[k]
@@ -3103,7 +3136,7 @@ function book(s,v,inv){
       '<div class="actions tutorial-links">'+
       (unread.length?button('tutorial-step:'+unread[0].id,'New lessons ('+unread.length+')'):'')+
       (index?button('tutorial-step:plant','First card'):'')+
-      button('guide','Field guide')+button('story','Read the story')+
+      (lesson.id==='homes'?button('browse-homes','Browse homes'):'')+button('guide','Field guide')+button('story','Read the story')+
       button('close',lesson.id==='automate'?'Back to the farm':'Back to farm')+'</div>'+
       (pending.length?'<details class="tutorial-locked"><summary>'+pending.length+' lessons unlock as you grow</summary><ul>'+pending.map(x=>'<li>'+escapeText(x.title)+' <small>'+escapeText(x.need)+'</small></li>').join('')+'</ul></details>':'')
   }
@@ -3459,7 +3492,13 @@ function handle(action){
       break
     case 'zoomin':scale(1.25);break
     case 'zoomout':scale(.8);break
-    case 'choose':case 'seed':choose(k);break
+    case 'choose':case 'seed':
+      if(builds[k]?.tab==='Homes'){
+        clear();view.tab='Homes';view.homePreview=k;openBook('home-preview')
+      }else choose(k)
+      break
+    case 'place-home':if(builds[k]?.tab==='Homes')choose(k);break
+    case 'browse-homes':clear();view.tab='Homes';openBook('');el('tray').scrollLeft=0;break
     case 'tab':clear();view.tab=k;el('tray').scrollLeft=0;break
     case 'land':clear();view.tab='Land';break
     case 'clear':clear();break

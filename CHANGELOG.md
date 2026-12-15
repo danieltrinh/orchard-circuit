@@ -1,5 +1,9 @@
 # Orchard Circuit changelog
 
+## Know what a home does before buying
+- Homes show their main benefit on the build card. Open a preview to see the resident, what they do, the price and whether you can afford it before you choose a spot.
+- The illustrated Homes lesson is available from the start, directly from the Homes tab or the tutorial deck.
+
 ## Illustrated tutorial deck
 - Help opens picture cards with Previous, Next, arrow keys and touch swipes. The full field guide is still available.
 - Advanced lessons unlock when their farm milestones are reached. A New badge opens the next unread lesson; read status is remembered for each farm in this browser.
