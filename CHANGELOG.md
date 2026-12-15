@@ -1,5 +1,9 @@
 # Orchard Circuit changelog
 
+## Turn the farm
+- The 90° button rotates the map left for portrait play or narrow browser windows. Four taps bring back the original view.
+- Characters, building art, and controls stay upright. The view preference is remembered in your browser without changing farm saves.
+
 ## Easier touch play
 - Crew & priorities is now available from the Farm menu, including in landscape where the worker card is tucked away.
 - Increased the height of small-screen controls, kept the active tab readable after tapping, and removed the unrelated pet hint from campaign crew screens.

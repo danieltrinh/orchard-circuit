@@ -151,6 +151,9 @@ nav button.active,nav button.active:hover:not(:disabled){background:#276749;colo
 @media(max-width:720px){
   #tools button,#zoom button{min-height:40px}
 }
+
+#zoom .turn-view{gap:3px;min-width:52px;white-space:nowrap}
+#zoom .turn-view span{font-size:12px}
 </style>
 <link rel="icon" href="data:,">
 </head>
@@ -2184,7 +2187,7 @@ function parityLand(p,P,s){
   const {r,oval,box}=p
   const tileKeys=new Map(s.tiles.map(tile=>[tile.x+','+tile.y,tile.type]))
   for(const tile of s.tiles){
-    const x=tile.x*TW,y=tile.y*TH,rng=rand(109+tile.x*4819+tile.y*3083)
+    const x=tile.x*TW,y=tile.y*TH,sourceX=tile.sourceX??tile.x,sourceY=tile.sourceY??tile.y,rng=rand(109+sourceX*4819+sourceY*3083)
     if(tile.type==='water'){
       r('#223e53',x,y,TW,TH);r('#38647e',x,y+2,TW,TH-3)
       for(let i=0;i<5;i++)r(i%2?'#7fbdbe':'#488598',x+3+rng()*19,y+3+rng()*18,2+rng()*7)
@@ -2200,12 +2203,12 @@ function parityLand(p,P,s){
         for(let i=2;i<TW;i+=6)r(P.low,x+i,y+TH-4,3,2)
       }
     }
-    if(tile.type==='grass'&&(tile.x*11+tile.y*7)%9===0){
+    if(tile.type==='grass'&&(sourceX*11+sourceY*7)%9===0){
       r('#3e773b',x+7,y+15,1,5);r('#6e9b46',x+5,y+16,5,1)
       r('#edc982',x+6,y+13,3,2);r('#fff0bb',x+7,y+12,1,1)
       r('#72a95c',x+10,y+18,2,1)
     }
-    if(tile.type==='wild'&&(tile.x+tile.y*3)%7===0){
+    if(tile.type==='wild'&&(sourceX+sourceY*3)%7===0){
       box('#9aa2a3',x+7,y+4,16,12,metal[1]);r(metal[3],x+9,y+6,11,3)
       r('#af7f53',x+12,y+10,5,3)
     }
@@ -2421,21 +2424,64 @@ const registry={vista,fringe,land,structure,character,fruit,bed,icon,palette}
 const referenceRegistry={...registry,vista:parityVista,fringe:parityFringe,land:parityLand,bed:(p,o,t)=>bed(p,o,t,true),
   structure:(p,P,o,t,s)=>parityStructure(p,P,o,t,s,structure),
   character:(p,w,t)=>parityWorker(p,w,t,character)}
+// Turn the ground grid, not the canvas. Sprite art is always drawn screen-upright.
+function rotate(turn,x,y){
+  switch(turn){
+    case 1:return {x:y,y:-x}
+    case 2:return {x:-x,y:-y}
+    case 3:return {x:-y,y:x}
+    default:return {x,y}
+  }
+}
+function point(v,x,y){
+  const q=rotate(v.turn,x,y)
+  return {x:q.x*TW,y:q.y*TH}
+}
+function bounds(v,x,y,w,h){
+  const a=point(v,x,y),b=point(v,x+w,y+h)
+  return {x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),w:Math.abs(a.x-b.x),h:Math.abs(a.y-b.y)}
+}
 function camera(width,height,area,view){
   width=Math.max(1,width);height=Math.max(1,height)
-  const span=(area.right-area.left)*TW
+  const turn=(view.turn||0)&3
+  const rect=bounds({turn},area.left,0,area.right-area.left,area.bottom)
+  const span=rect.w,rows=rect.h
   const compact=width<720
-  const fit=Math.min(width/(span+(compact?34:100)),height/(area.bottom*TH+82))
+  const fit=Math.min(width/(span+(compact?34:100)),height/(rows+82))
   const expanded=span>12*TW||area.bottom>7
   const reference=area.bottom===8&&span>=24*TW
-  const scale=(expanded?Math.max(reference&&compact?.9:.35,fit):Math.max(compact?.97:1.15,fit))*view.zoom
+  const scale=(turn?fit:expanded?Math.max(reference&&compact?.9:.35,fit):Math.max(compact?.97:1.15,fit))*view.zoom
   const W=Math.round(width/scale),H=Math.round(height/scale)
-  const x=Math.round((W-span)/2-area.left*TW+view.panX)
-  const y=Math.round((H-area.bottom*TH)*.55+10+view.panY)
-  const horizon=Math.max(20,Math.round((H-area.bottom*TH)*.55-9))
-  return {W,H,x,y,horizon,sx:width/W,sy:height/H}
+  const x=Math.round((W-span)/2-rect.x+view.panX)
+  const y=Math.round((H-rows)*.55+10-rect.y+view.panY)
+  const horizon=Math.max(20,Math.round((H-rows)*.55-9))
+  return {W,H,x,y,horizon,sx:width/W,sy:height/H,turn}
 }
-const tileAt=(v,x,y)=>({x:Math.floor((x/v.sx-v.x)/TW),y:Math.floor((y/v.sy-v.y)/TH)})
+function worldToScreen(v,x,y){
+  const q=point(v,x,y)
+  return {x:(v.x+q.x)*v.sx,y:(v.y+q.y)*v.sy}
+}
+function tileAt(v,x,y){
+  const q=rotate((4-(v.turn||0))%4,(x/v.sx-v.x)/TW,(y/v.sy-v.y)/TH)
+  return {x:Math.floor(q.x),y:Math.floor(q.y)}
+}
+function groundArt(p,art,P,s,v,t){
+  art.fringe(p,P,s,v.W,v.H,v,t)
+  if(!v.turn){art.land(p,P,s);return}
+  if(art.land===parityLand){
+    const tiles=s.tiles.map(tile=>{
+      const q=bounds(v,tile.x,tile.y,1,1)
+      return {...tile,x:q.x/TW,y:q.y/TH,sourceX:tile.x,sourceY:tile.y}
+    })
+    art.land(p,P,{...s,tiles})
+    return
+  }
+  // Older maps include hand-painted paths in the ground layer.
+  p.c.save()
+  p.c.transform(...([null,[0,-TH/TW,TW/TH,0,0,0],[-1,0,0,-1,0,0],[0,TH/TW,-TW/TH,0,0,0]][v.turn]))
+  art.land(p,P,s)
+  p.c.restore()
+}
 function drawIcon(ctx,key,size,art=registry){
   const p=pen(ctx),P=art.palette('noon','vale')
   ctx.save()
@@ -2456,31 +2502,33 @@ function drawIcon(ctx,key,size,art=registry){
   else art.structure(p,P,{kind:key,fruit:!!berries[key]},0,{bins:[]})
   ctx.restore()
 }
-function highlights(p,s,ui,t){
+function highlights(p,s,ui,v){
   const {r,box}=p
   if(ui.grid)for(const tile of s.tiles)if(tile.type==='grass'){
-    const x=tile.x*TW,y=tile.y*TH
+    const {x,y}=bounds(v,tile.x,tile.y,1,1)
     r('#fffad468',x,y,TW);r('#fffad468',x,y,1,TH)
   }
   if(ui.range){
     const {x,y,radius}=ui.range
-    for(const tile of s.tiles)if(tile.type==='grass'&&Math.hypot(tile.x-x,tile.y-y)<=radius)
-      r('#42fbe052',tile.x*TW,tile.y*TH,TW,TH)
+    for(const tile of s.tiles)if(tile.type==='grass'&&Math.hypot(tile.x-x,tile.y-y)<=radius){
+      const q=bounds(v,tile.x,tile.y,1,1)
+      r('#42fbe052',q.x,q.y,TW,TH)
+    }
   }
 }
-function outline(p,rect,color,t){
+function outline(p,rect,color,v){
   const {r}=p
-  const x=rect.x*TW,y=rect.y*TH,w=rect.w*TW,h=rect.h*TH
+  const {x,y,w,h}=bounds(v,rect.x,rect.y,rect.w,rect.h)
   r(color+'33',x,y,w,h)
   for(let u of [0,1])for(let v of [0,1]){
     const a=x+u*(w-2),b=y+v*(h-2)
     r('#53362688',a-u*6,b+1,8,2);r(color,a-u*6,b,8,2);r(color,a,b-v*6,2,8)
   }
 }
-function motes(p,s,t,alpha){
+function motes(p,s,v,alpha){
   const {r,star,c}=p
   for(const e of s.effects){
-    const n=(s.time-e.time+alpha)/9,x=e.x*TW+16,y=e.y*TH+10-n*22
+    const q=point(v,e.x+.5,e.y+.5),n=(s.time-e.time+alpha)/9,x=q.x,y=q.y-2-n*22
     c.save();c.globalAlpha=Math.min(1,(1-n)*3)
     for(let i=0;i<6;i++){
       const u=x+Math.sin(i*3.6)*n*17,v=y+Math.cos(i*3.6)*n*10
@@ -2494,53 +2542,52 @@ function scene(p,art,P,s,v,ui,t,alpha,background){
   art.vista(p,P,v.W,v.H,v.horizon,t)
   p.move(v.x,v.y,()=>{
     if(background)p.c.drawImage(background,-v.x,-v.y)
-    else{
-      art.fringe(p,P,s,v.W,v.H,v,t)
-      art.land(p,P,s)
-    }
-    highlights(p,s,ui,t)
+    else groundArt(p,art,P,s,v,t)
+    highlights(p,s,ui,v)
     const elements=[]
     for(const o of s.objects){
-      const d=builds[o.kind],x=(o.x+d.w/2)*TW,y=(o.y+d.h)*TH
+      const d=builds[o.kind],q=bounds(v,o.x,o.y,d.w,d.h),x=q.x+q.w/2,y=q.y+q.h
       if(o.kind==='bed'&&!o.build){
         p.move(x,y-12,()=>art.bed(p,o,t))
       }else elements.push({y:y-3,draw:()=>p.move(x,y-5,()=>art.structure(p,P,o,t,s))})
     }
     for(const w of s.workers){
-      const pos=interpolate(w,alpha),x=(pos.x+.5)*TW,y=(pos.y+.7)*TH
+      const pos=interpolate(w,alpha),q=point(v,pos.x+.5,pos.y+.5),x=q.x,y=q.y+.2*TH
       elements.push({y:y+12,draw:()=>p.move(x,y,()=>art.character(p,w,t))})
     }
     elements.sort((a,b)=>a.y-b.y).forEach(e=>e.draw())
     if(ui.suggest&&!ui.hover?.valid){
       const {x,y}=ui.suggest
-      outline(p,{x,y,w:1,h:1},'#fff4b5',t)
-      p.move(x*TW+16,y*TH+7+Math.sin(4*t)*2,()=>{
+      outline(p,{x,y,w:1,h:1},'#fff4b5',v)
+      const q=point(v,x+.5,y+.5)
+      p.move(q.x,q.y-5+Math.sin(4*t)*2,()=>{
         p.oval(ink,0,-6,10,10);p.oval(cream,0,-6,9,9)
         for(let i=0;i<5;i++)p.r(ink,-4+i,4+i,9-2*i)
         for(let i=0;i<4;i++)p.r(cream,-3+i,3+i,7-2*i)
         p.c.scale(.68,.68);art.fruit(p,ui.suggest.cropKey||'corn',0,-9)
       })
     }
-    if(ui.selection)outline(p,ui.selection,'#fff1a2',t)
+    if(ui.selection)outline(p,ui.selection,'#fff1a2',v)
     if(ui.hover){
       const a=ui.hover
       if(a.valid&&a.key){
         p.c.save();p.c.globalAlpha=.62
-        p.move((a.x+a.w/2)*TW,(a.y+a.h)*TH-6,()=>{
+        const q=bounds(v,a.x,a.y,a.w,a.h)
+        p.move(q.x+q.w/2,q.y+q.h-6,()=>{
           if(crops[a.key])art.fruit(p,a.key,0,-9)
           else if(builds[a.key]?.plot||['patch','bed'].includes(a.key))art.bed(p,{},0)
           else art.structure(p,P,{kind:a.key},t,s)
         })
         p.c.restore()
       }
-      outline(p,a,a.valid?'#fffec4':'#ff7b66',t)
+      outline(p,a,a.valid?'#fffec4':'#ff7b66',v)
     }
     for(let i=0;i<6;i++){
-      const u=196+Math.sin(t*.4+i*5)*161,b=82+Math.cos(t*.7+i*2)*66
+      const q=point(v,(196+Math.sin(t*.4+i*5)*161)/TW,(82+Math.cos(t*.7+i*2)*66)/TH),u=q.x,b=q.y
       p.r(ink,u,b,1,3)
       for(const side of [-1,1])p.r(i%2?'#fff8c0':'#ff9d52',u+side*(1+Math.sin(t*11)),b-1,2,3)
     }
-    motes(p,s,t,alpha)
+    motes(p,s,v,alpha)
   })
 }
 // Canvas creation is supplied by the host, so the same draw path works in tests.
@@ -2556,18 +2603,18 @@ function renderer(canvas,surface,providedArt){
       Object.assign(P,ui.theme==='dusk'?{grass:'#739e67',hi:'#8cb17b',low:'#649360',shade:'#446953'}:
         {grass:'#75a961',hi:'#9cbe86',low:'#6c9a5f',shade:'#547d55'})
     }
-    const code=[v.W,v.H,v.x,v.y,s.land,ui.theme,s.map].join('/')
+    const code=[v.W,v.H,v.x,v.y,v.turn,s.land,ui.theme,s.map].join('/')
     if(code!==stamp){
       cache=surface(v.W,v.H)
       const base=pen(cache.getContext('2d'))
-      base.move(v.x,v.y,()=>{art.fringe(base,P,s,v.W,v.H,v,t);art.land(base,P,s)})
+      base.move(v.x,v.y,()=>groundArt(base,art,P,s,v,t))
       stamp=code
     }
     scene(p,art,P,s,v,ui,t,alpha,cache)
   }
 }
 
-return {registry,referenceRegistry,camera,tileAt,drawIcon,scene,renderer}
+return {registry,referenceRegistry,camera,worldToScreen,tileAt,drawIcon,scene,renderer}
 })()
 
 // ui/save.mjs
@@ -2741,6 +2788,7 @@ const paths={
   pause:'M7 5V19 M17 5V19',play:'M6 4L19 12 6 20Z',
   focus:'M19 15A9 9 0 0 1 9 4 9 9 0 1 0 19 15Z',
   menu:'M4 6H20 M4 12H20 M4 18H20',plus:'M5 12H19 M12 5V19',minus:'M5 12H19',
+  rotate:'M4 10H9 M4 10V5 M4 10A8 8 0 1 1 6 18',
   center:'M4 9V4H9 M15 4H20V9 M20 15V20H15 M9 20H4V15 M11 12H13',
   close:'M5 5L19 19 M19 5L5 19',lock:'M5 10H19V21H5Z M8 10V7A4 4 0 0 1 16 7V10 M12 14V16',
   Look:'M16 10A6 6 0 1 1 4 10 6 6 0 0 1 16 10 M15 15L21 21',
@@ -2846,7 +2894,7 @@ function refresh(s,v){
   put('quest',button('goals','<span><b>Farm goal</b> · '+goalText+progress+'</span>','Farm goal: '+goalText+progress,'goal-strip')+button(action,(key==='Land'?svg(key,29):art(key,34))+'<span><strong>'+heading+'</strong><small>'+task+'</small></span>'+svg('arrow',16)))
   put('press',`<div class="press-head"><b>${nameOf(s,'press')}</b><small>${pressState(s)}</small></div><div class="bins">${[0,1,2].map(i=>'<i>'+(s.bins[i]?art(s.bins[i],22):'+')+'</i>').join('')}${svg('arrow',16)}${art('fuel',21)}<b>${(campaign(s)||s.map==='steady')&&s.bins.length<3?(s.bins.length?batchFuel(s)+'+':'?'):batchFuel(s)}</b></div>${s.timer?bar((campaign(s)?18*HZ:16)-s.timer,campaign(s)?18*HZ:16):''}${button('sell','Sell 1 '+art('fuel',16)+' for '+(campaign(s)?10:12)+' '+art('parts',16),'Sell one biofuel','',!s.fuel)}`)
   put('worker',button('crew','<i class="online"></i><b>'+escapeText(founderName(s))+'</b> '+escapeText(describe(s,s.workers[0]))+(s.workers.length>1?' · +'+(s.workers.length-1):''),'Helpers and priorities'))
-  put('zoom',button('zoomin',svg('plus'),'Zoom in')+button('center',svg('center'),'Fit farm')+button('zoomout',svg('minus'),'Zoom out'))
+  put('zoom',button('zoomin',svg('plus'),'Zoom in')+button('center',svg('center'),'Fit farm')+button('zoomout',svg('minus'),'Zoom out')+button('rotate',svg('rotate',16)+'<span>90°</span>','Rotate farm left 90°','turn-view'))
   put('paused',v.pause?button('pause',svg('play')+' Paused · Resume'):v.focus?button('focus',svg('focus')+(campaign(s)?' ½ crop growth':' ¼ speed')):'')
   put('tabs',['Seeds','Build','Bots','Homes','Garden','Land','Look'].map(k=>button('tab:'+k,svg(k)+'<span>'+(k==='Look'?'Inspect':k)+'</span>','',v.tab===k?'active':'')).join(''))
   put('tray',catalog(s,v))
@@ -2969,7 +3017,7 @@ function book(s,v,inv){
   <h4>Crown melon</h4><p>At 65 produce, plant three melons side by side in a horizontal row. Each unripe middle grows a gold crown on the next tick and yields 10 instead of 5, even if a neighbor is picked first. Keep room in one store for the whole load.</p>
   <h4>Beyond crops</h4><p>Honey lodge unlocks berry bushes and hives. Put them within five tiles of each other for extra fuel. The Fossil hut opens dig sites. Spend three fossils on a pen, supply it with crops and build a composter. Helpers spread rich soil for bigger yields.</p>
   <h4>Copper Glen</h4><p>Every 15 seconds a mushroom can appear on a free, unsigned or exempt bed. Up to four grow at once. Inspect to gather one spore, or wait one flush for two. Planting gathers it too. Spend two spores on an empty bed to shorten growth or increase both yield and thirst. Tuning lasts through replanting.</p>
-  <h4>Controls</h4><p>Inspect structures to move or recycle them once idle and empty. Drag grass or right drag to pan. Scroll or pinch to zoom. Escape clears selection, Space pauses, F toggles Focus. Use the menu for goals, lighting, sound and saves.</p>`
+  <h4>Controls</h4><p>Inspect structures to move or recycle them once idle and empty. Drag grass or right drag to pan. Scroll or pinch to zoom. Tap 90° to turn the map left; four turns return to the original view. Escape clears selection, Space pauses, F toggles Focus. Use the menu for goals, lighting, sound and saves.</p>`
   return button('close',svg('close'),'Close','close')+'<h2>'+title+'</h2>'+content+(page==='menu'?'':'<div class="actions">'+button('menu','Farm menu')+'</div>')
 }
 
@@ -3122,7 +3170,7 @@ const {newFarm,at,byId,radius,ground}=module3
 const {act,available,preview}=module4
 const {advance}=module6
 const {snapshot}=module7
-const {renderer,camera,drawIcon}=module13
+const {renderer,camera,drawIcon,worldToScreen}=module13
 const {encode,decode,write,slot,catchUp}=module14
 const {refresh,el,put,seedInfo}=module17
 const {bindField}=module18
@@ -3130,7 +3178,7 @@ const {chime,enableSound,silenceSound,orderSound,farmSound}=module19
 
 const canvas=el('world'),dialog=el('book')
 const view={tab:'Seeds',key:'corn',selected:null,move:null,hover:null,theme:'noon',
-  zoom:1,panX:0,panY:0,pause:false,focus:false,sound:false,unlocked:0,book:'',saveStatus:'Autosaves on this device.'}
+  zoom:1,panX:0,panY:0,turn:0,pause:false,focus:false,sound:false,unlocked:0,book:'',saveStatus:'Autosaves on this device.'}
 const render=renderer(canvas,(w,h)=>{
   const c=document.createElement('canvas');c.width=w;c.height=h;return c
 })
@@ -3205,7 +3253,9 @@ let active='orchard'
 try{
   view.unlocked=Number(localStorage.getItem('orchard-circuit.route'))||0
   active=localStorage.getItem('orchard-circuit.active')||'orchard'
+  view.turn=(Number(localStorage.getItem('orchard-circuit.turn'))||0)&3
 }catch{}
+canvas.dataset.turn=view.turn
 load(active)
 function command(a,quiet=false){
   const err=act(farm,a)
@@ -3280,6 +3330,13 @@ function handle(action){
     case 'sound':view.sound=!view.sound;enableSound(view.sound);break
     case 'theme':view.theme=view.theme==='noon'?'dusk':'noon';break
     case 'center':center();break
+    case 'rotate':
+      view.turn=(view.turn+1)%4
+      canvas.dataset.turn=view.turn
+      center();hideTip()
+      try{localStorage.setItem('orchard-circuit.turn',String(view.turn))}catch{}
+      toast(view.turn?'Farm view rotated '+view.turn*90+'° left':'Original farm view')
+      break
     case 'zoomin':scale(1.25);break
     case 'zoomout':scale(.8);break
     case 'choose':case 'seed':choose(k);break
@@ -3408,8 +3465,9 @@ function floats(v,alpha){
       labels.set(e.id,span);span.textContent=e.text;el('floats').append(span)
     }
     const a=(frame.time-e.time+alpha)/9,node=labels.get(e.id)
-    node.style.left=(v.x+e.x*32+16)*v.sx+'px'
-    node.style.top=(v.y+e.y*24-18*a)*v.sy+'px'
+    const q=worldToScreen(v,e.x+.5,e.y+.5)
+    node.style.left=q.x+'px'
+    node.style.top=q.y-(12+18*a)*v.sy+'px'
     node.style.opacity=Math.min(1,(1-a)*3)
   }
 }
