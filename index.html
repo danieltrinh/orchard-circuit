@@ -190,6 +190,13 @@ nav button.active,nav button.active:hover:not(:disabled){background:#276749;colo
 .fuel-reserve>div{display:flex;gap:6px;align-items:stretch}
 .fuel-reserve input{min-width:0;flex:1;font:inherit;font-size:16px;border:1px solid var(--edge);border-radius:8px;background:#fff8df;padding:6px;color:var(--ink)}
 .fuel-reserve button{white-space:nowrap}
+
+.land-map{position:relative;height:184px;border:1px solid #8d9f70;border-radius:10px;overflow:hidden;background:#d7dec1;margin-bottom:10px}
+.land-owned,.land-map button.land-offer{position:absolute;display:grid;place-items:center;min-width:0;min-height:0;box-shadow:none;border-radius:2px;padding:0;border:1px dashed #a58445;font-size:12px}
+.land-owned{background:#5b8c64;color:#fff7d8;border-color:#457349}
+.land-map button.land-offer{background:#fff0bd;color:#58361e;z-index:1}
+.land-map button.land-offer:hover,.land-map button.land-offer.picked{background:#ffcc65;border:2px solid #805336;z-index:2}
+.land-map button.land-offer:active{transform:none}
 </style>
 <link rel="icon" href="data:,">
 </head>
@@ -659,20 +666,82 @@ const badges=[
 return {HZ,VERSION,crops,berries,routeMaps,campaign,seedKeys,maps,canVisit,fieldPlans,steadyPlans,parcels,referenceParcels,parcelsFor,referenceNames,referenceResidents,nameOf,builds,referenceJobs,priorities,jobs,badges}
 })()
 
-// sim/world.mjs
+// sim/parcels.mjs
 const module3=(()=>{
+const {campaign,parcelsFor}=module2
+
+const directions=[[0,-1,'North'],[1,0,'East'],[0,1,'South'],[-1,0,'West']]
+const axisId=i=>i===0?'0,0':((i%2?1:-1)*Math.ceil(i/2))+',0'
+function tileParcel(id){
+  const [col,row]=id.split(',').map(Number)
+  return {id,x:col<0?15*col:col===0?0:24+15*(col-1),y:row*8,w:col===0?24:15,h:8,col,row}
+}
+function practiceParcel(s,i){
+  const [x,y,w,h,parts,fuel]=parcelsFor(s)[i]
+  return {id:'p'+i,x,y,w,h,cost:[parts,fuel]}
+}
+const touching=(a,b)=>(
+  (a.x+a.w===b.x||b.x+b.w===a.x)&&Math.min(a.y+a.h,b.y+b.h)>Math.max(a.y,b.y)||
+  (a.y+a.h===b.y||b.y+b.h===a.y)&&Math.min(a.x+a.w,b.x+b.w)>Math.max(a.x,b.x))
+const parcelCache=new WeakMap()
+function ownedParcels(s){
+  const cached=parcelCache.get(s)
+  if(cached&&cached.count===s.land&&cached.ids===s.parcelIds&&cached.map===s.map)return cached.plots
+  const ids=s.parcelIds||Array.from({length:s.land},(_,i)=>campaign(s)?axisId(i):'p'+i)
+  const plots=ids.map(id=>campaign(s)?tileParcel(id):practiceParcel(s,Number(id.slice(1))))
+  parcelCache.set(s,{count:s.land,ids:s.parcelIds,map:s.map,plots})
+  return plots
+}
+function parcelChoices(s){
+  if(s.land>=parcelsFor(s).length)return []
+  const owned=ownedParcels(s),claimed=new Set(owned.map(p=>p.id))
+  if(!campaign(s)){
+    return parcelsFor(s).map((_,i)=>practiceParcel(s,i)).filter(p=>!claimed.has(p.id)&&owned.some(q=>touching(p,q)))
+      .map(p=>({...p,side:p.y>0?'South':p.x<0?'West':'East'}))
+  }
+  const choices=new Map(),cost=parcelsFor(s)[s.land].slice(4)
+  for(const p of owned)for(const [dc,dr,side] of directions){
+    const col=p.col+dc,row=p.row+dr,id=col+','+row
+    if(!claimed.has(id)&&!choices.has(id))choices.set(id,{...tileParcel(id),cost,side})
+  }
+  return [...choices.values()]
+}
+function validParcels(s){
+  if(!Array.isArray(s.parcelIds)||s.parcelIds.length!==s.land||new Set(s.parcelIds).size!==s.land)return false
+  const main=campaign(s)
+  if(s.parcelIds[0]!== (main?'0,0':'p0'))return false
+  const valid=id=>typeof id==='string'&&(main?/^(?:0|-?[1-8]),(?:0|-?[1-8])$/.test(id):/^p[0-5]$/.test(id))
+  if(!s.parcelIds.every(valid))return false
+  const plots=ownedParcels(s)
+  return plots.every((p,i)=>i===0||plots.slice(0,i).some(q=>touching(p,q)))
+}
+function buyParcel(s,id){
+  const choices=parcelChoices(s)
+  if(!choices.length)return 'All land acquired'
+  const fallback=campaign(s)?axisId(s.land):'p'+s.land
+  const target=id?choices.find(p=>p.id===id):choices.find(p=>p.id===fallback)||choices[0]
+  if(!target)return 'Choose adjoining unowned land'
+  const [parts,fuel]=target.cost
+  if(s.parts<parts)return 'Need '+(parts-s.parts)+' more parts'
+  if(s.fuel<fuel)return 'Need '+(fuel-s.fuel)+' more fuel'
+  if(id||s.parcelIds)s.parcelIds=[...ownedParcels(s).map(p=>p.id),target.id]
+  s.parts-=parts;s.fuel-=fuel;s.land++
+  return ''
+}
+
+return {ownedParcels,parcelChoices,validParcels,buyParcel}
+})()
+
+// sim/world.mjs
+const module4=(()=>{
+const {ownedParcels}=module3
 const {builds,crops,berries,parcelsFor,maps,VERSION,campaign,nameOf,referenceResidents}=module2
 
-function ground(s,x,y,count=s.land) {
-  let inside=false
-  for(let i=0;i<count;i++){
-    const [a,b,w,h]=parcelsFor(s)[i]
-    if(x>=a&&x<a+w&&y>=b&&y<b+h){inside=true;break}
-  }
-  if(!inside)return 'wild'
+function ground(s,x,y,owned=ownedParcels(s)) {
+  if(!owned.some(p=>x>=p.x&&x<p.x+p.w&&y>=p.y&&y<p.y+p.h))return 'wild'
   // Leave the original village clear, and permanent bridges between banks.
   if(campaign(s)){
-    if((s.map==='marsh'||s.map==='oasis')&&x%9===0&&(x<0||x>=24)&&y!==3&&y!==4)return 'water'
+    if((s.map==='marsh'||s.map==='oasis')&&x%9===0&&(x<0||x>=24)&&((y%8+8)%8)!==3&&((y%8+8)%8)!==4)return 'water'
     if(s.map==='grove'&&(x<0||x>=24)&&(x+6)%3===0&&y%3!==0)return 'rock'
     return 'grass'
   }
@@ -797,12 +866,12 @@ return {ground,byId,ready,at,used,isPress,pressTank,storageStock,spaceOf,stores,
 })()
 
 // sim/fuel.mjs
-const module4=(()=>{
+const module5=(()=>{
 const {campaign}=module2
-const {effect,priceCharge}=module3
+const {effect,priceCharge}=module4
 
 const fuelRate=s=>campaign(s)?10:12
-const fuelMinimum=s=>s.workers.reduce((n,w)=>n+(w.bot?1:0),0)*priceCharge(s)
+const fuelMinimum=s=>s.workers.reduce((n,w)=>n+(w.bot&&(!w.disabled||w.job)?1:0),0)*priceCharge(s)
 const fuelFloor=s=>Math.max(s.fuelReserve??0,fuelMinimum(s))
 const saleCapacity=s=>Math.max(0,Math.min(s.fuel-fuelFloor(s),
  Math.floor((Number.MAX_SAFE_INTEGER-s.parts)/fuelRate(s)),Number.MAX_SAFE_INTEGER-s.records.sold))
@@ -820,10 +889,11 @@ return {fuelRate,fuelMinimum,fuelFloor,saleCapacity,sellFuel}
 })()
 
 // sim/actions.mjs
-const module5=(()=>{
-const {sellFuel}=module4
+const module6=(()=>{
+const {buyParcel}=module3
+const {sellFuel}=module5
 const {builds,crops,berries,parcelsFor,priorities,steadyPlans,fieldPlans,campaign,nameOf,referenceJobs}=module2
-const {ground,at,byId,ready,sow,held,used,reserved,stores,create,recruit,goalRequirements,effect}=module3
+const {ground,at,byId,ready,sow,held,used,reserved,stores,create,recruit,goalRequirements,effect}=module4
 
 const referenceBotPrices={spray:[[140,4],[140,8],[160,15]],pick:[[260,3],[260,8],[290,18]],haul:[[310,5],[320,16],[410,60]]}
 const plan=(s,key)=>campaign(s)?fieldPlans[key]:s.map==='steady'?steadyPlans[key]:null
@@ -939,12 +1009,11 @@ function act(s,a) {
     s.name=key.trim()
     return ''
   }
-  if(type==='expand'){
-    const next=parcelsFor(s)[s.land]
-    if(!next)return 'All land acquired'
-    const cost=next.slice(4), err=funds(s,cost)
-    if(err)return err
-    s.parts-=cost[0];s.fuel-=cost[1];s.land++
+  if(type==='expand')return buyParcel(s,key)
+  if(type==='bot-toggle'){
+    const bot=s.workers.find(w=>w.bot&&w.id===id)
+    if(!bot)return 'Select a bot station'
+    bot.disabled=!bot.disabled
     return ''
   }
   if(type==='sell')return sellFuel(s,a.amount)
@@ -1042,10 +1111,45 @@ function act(s,a) {
 return {harvestNeed,price,locked,available,immovable,preview,upgradeCost,act}
 })()
 
+// sim/seeding.mjs
+const module7=(()=>{
+const {campaign,crops,seedKeys}=module2
+
+const canSow=(s,k)=>Object.entries(crops[k].gates||{}).every(([crop,n])=>(s.counts[crop]||0)>=n)
+function recentFieldSeeds(s){
+  const recorded=s.seedOrder||[],open=seedKeys(s).filter(k=>canSow(s,k))
+  return [...open.filter(k=>!recorded.includes(k)),...recorded.filter(k=>open.includes(k))].slice(-8)
+}
+function recordFieldHarvest(s,item,qty){
+  const prior=s.counts[item]||0
+  s.counts[item]=prior+qty
+  if(!campaign(s))return
+  const newly=seedKeys(s).filter(k=>crops[k].gates[item]>prior&&canSow(s,k))
+  if(newly.length)s.seedOrder=[...(s.seedOrder||[]).filter(k=>!newly.includes(k)),...newly].slice(-8)
+}
+const patchBeds=(s,o)=>o.plot?s.objects.filter(b=>b.kind==='bed'&&b.plot===o.plot):[o]
+
+function seedingStatus(s,o){
+  const patch=patchBeds(s,o),empty=patch.filter(b=>!b.crop),remaining=Math.max(0,Math.ceil(patch.length*.75)-empty.length)
+  const queued=empty.find(b=>b.autoSeed)
+  const active=s.workers.find(w=>w.role==='seed'&&patch.some(b=>w.job?.kind==='seed'&&w.job.source===b.id))
+  if(o.sign==='skip')return 'Manual patch · auto-replant off'
+  const label=o.sign?'Auto-replant: '+crops[o.sign].name:'Auto-replant: recent crops'
+  if(active)return label+' · Replanting '+crops[active.job.item].name
+  if(!queued&&remaining)return label+' · '+empty.length+'/'+patch.length+' empty. Needs '+remaining+' more empty '+(remaining===1?'bed':'beds')+'.'
+  const k=queued?.autoSeed||o.sign
+  if(k&&s.parts<crops[k].cost)return label+' · Need '+(crops[k].cost-s.parts)+' more Spare Parts for '+crops[k].name+'.'
+  return label+' · Ready for Splunk'
+}
+
+return {recentFieldSeeds,recordFieldHarvest,patchBeds,seedingStatus}
+})()
+
 // sim/tasks.mjs
-const module6=(()=>{
+const module8=(()=>{
+const {recentFieldSeeds}=module7
 const {builds,crops,berries,campaign,seedKeys,referenceJobs}=module2
-const {byId,ground,used,stores,radius,priceCharge,reserved,ripe,yieldOf,thirsty,isPress,pressTank,spaceOf,storageStock}=module3
+const {byId,ground,used,stores,radius,priceCharge,reserved,ripe,yieldOf,thirsty,isPress,pressTank,spaceOf,storageStock}=module4
 
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
 const nearest=(from,list)=>list.reduce((best,o)=>!best||distance(from,o)<distance(from,best)?o:best,null)
@@ -1148,16 +1252,16 @@ function select(s,w,kind,claims) {
           if(!groups.has(b.plot))groups.set(b.plot,[])
           groups.get(b.plot).push(b)
         }
+        const open=recentFieldSeeds(s)
         for(const [id,beds] of groups){
           const empty=beds.filter(b=>!b.crop)
           if(empty.some(b=>b.autoSeed)||empty.length*4<beds.length*3||beds.some(b=>b.build))continue
-          const open=seedKeys(s).filter(k=>Object.entries(crops[k].gates).every(([key,n])=>(s.counts[key]||0)>=n))
-            .sort((a,b)=>crops[b].grow-crops[a].grow).slice(0,8)
           const chosen=open[(Math.imul(id,31)+s.time>>>0)%open.length]
           for(const b of empty)if(b.sign!=='skip')b.autoSeed=b.sign||chosen
         }
         o=pick('bed',b=>!b.crop&&b.autoSeed&&s.parts>=crops[b.autoSeed].cost)
         if(o){const k=o.autoSeed;s.parts-=crops[k].cost;delete o.autoSeed;return plan(kind,o,null,k)}
+        if(s.objects.some(b=>b.autoSeed))w.reason='Waiting for Spare Parts'
         return null
       }
       o=pick('bed',b=>!b.crop&&b.sign&&b.sign!=='skip'&&s.parts>=crops[b.sign].cost)
@@ -1210,11 +1314,13 @@ return {inReach,pollinator,pressState,assign,route}
 })()
 
 // sim/engine.mjs
-const module7=(()=>{
-const {saleCapacity,sellFuel}=module4
+const module9=(()=>{
+const {recordFieldHarvest}=module7
+const {ownedParcels}=module3
+const {saleCapacity,sellFuel}=module5
 const {badges,berries,crops,builds,HZ,campaign,nameOf,parcelsFor}=module2
-const {byId,effect,finish,held,ripe,yieldOf,growTicks,thirsty,batchFuel,sow,maxPower,used,reserved,stores,canCapacity,isPress,pressTank,storageStock,fuelWeight,at,ground,create}=module3
-const {assign,pollinator,route}=module6
+const {byId,effect,finish,held,ripe,yieldOf,growTicks,thirsty,batchFuel,sow,maxPower,used,reserved,stores,canCapacity,isPress,pressTank,storageStock,fuelWeight,at,ground,create}=module4
+const {assign,pollinator,route}=module8
 
 // Leave room for the largest ripe pick. With a diverse granary, keeping
 // two of every crop can block deliveries, so protect the last one instead.
@@ -1244,8 +1350,8 @@ function flush(s){
   effect(s,bed,'','ripe')
 }
 function spawnPorcini(s){
-  const fields=parcelsFor(s).slice(0,s.land),i=Math.floor(s.time/(30*HZ))
-  const choices=fields.flatMap(([x,y,w,h])=>Array.from({length:w*h},(_,n)=>[x+n%w,y+Math.floor(n/w)]))
+  const fields=ownedParcels(s),i=Math.floor(s.time/(30*HZ))
+  const choices=fields.flatMap(({x,y,w,h})=>Array.from({length:w*h},(_,n)=>[x+n%w,y+Math.floor(n/w)]))
   const start=(Math.imul(i,314159)>>>0)%choices.length
   for(let n=0;n<choices.length;n++){
     const [x,y]=choices[(start+n)%choices.length]
@@ -1318,7 +1424,7 @@ function pickup(s,w,o,j) {
     case 'charge':w.power=maxPower(w,s);effect(s,o,'Charged');break
     case 'harvest':{
       const gain=j.qty*crops[o.crop].value
-      s.total+=j.qty;s.counts[o.crop]=(s.counts[o.crop]||0)+j.qty
+      s.total+=j.qty;recordFieldHarvest(s,o.crop,j.qty)
       s.parts+=gain;effect(s,o,'+'+gain+' parts','gold')
       if(o.giant){s.records.giants++;delete o.giant}
       if(--o.left===0)o.crop=null
@@ -1379,6 +1485,12 @@ function follow(s,w){
 }
 function advanceWorker(s,w){
   w.px=w.x;w.py=w.y
+  if(!w.job&&w.bot&&w.disabled){
+    const home=byId(s,w.home),d=builds[home.kind]
+    const parked=walk(w,[{x:home.x+(d.w-1)/2,y:home.y+d.h-1}],s)
+    w.reason=parked?'Parked':'Returning to station'
+    return
+  }
   if(!w.job)assign(s,w)
   const j=w.job
   if(!j){
@@ -1422,14 +1534,15 @@ return {tick,advance}
 })()
 
 // sim/snapshot.mjs
-const module8=(()=>{
-const {ground,inventory,waterNeed,thirsty,growTicks,ripe,byId}=module3
-const {pressState,pollinator}=module6
+const module10=(()=>{
+const {ownedParcels}=module3
+const {ground,inventory,waterNeed,thirsty,growTicks,ripe,byId}=module4
+const {pressState,pollinator}=module8
 const {berries,crops,jobs,parcelsFor}=module2
 
-function bounds(s){
-  const p=parcelsFor(s).slice(0,s.land)
-  return {left:Math.min(...p.map(a=>a[0])),right:Math.max(...p.map(a=>a[0]+a[2])),bottom:Math.max(...p.map(a=>a[1]+a[3]))}
+function bounds(s,plots=ownedParcels(s)){
+  return {left:Math.min(...plots.map(a=>a.x)),right:Math.max(...plots.map(a=>a.x+a.w)),
+    top:Math.min(...plots.map(a=>a.y)),bottom:Math.max(...plots.map(a=>a.y+a.h))}
 }
 function describe(s,w) {
   const j=w.job
@@ -1437,8 +1550,8 @@ function describe(s,w) {
   return j.picked?'Carrying '+(crops[j.item]?.name||berries[j.item]?.name||j.item).toLowerCase():jobs[j.kind]
 }
 function snapshot(s){
-  const area=bounds(s),tiles=[]
-  for(let y=0;y<area.bottom;y++)for(let x=area.left;x<area.right;x++)tiles.push({x,y,type:ground(s,x,y)})
+  const plots=ownedParcels(s),area=bounds(s,plots),tiles=[]
+  for(let y=area.top;y<area.bottom;y++)for(let x=area.left;x<area.right;x++)tiles.push({x,y,type:ground(s,x,y,plots)})
   const objects=s.objects.map(o=>{
     const b={...o}
     if(o.stock)b.stock={...o.stock}
@@ -1448,7 +1561,7 @@ function snapshot(s){
   })
   const workers=s.workers.map(w=>({...w,kind:byId(s,w.home).kind,status:describe(s,w),
     job:w.job?{...w.job,path:undefined}:null}))
-  return {area,tiles,objects,workers,time:s.time,map:s.map,land:s.land,parts:s.parts,fuel:s.fuel,fossils:s.fossils,
+  return {area,tiles,objects,workers,layout:s.parcelIds?.join(';'),plots:s.parcelIds?plots:undefined,time:s.time,map:s.map,land:s.land,parts:s.parts,fuel:s.fuel,fossils:s.fossils,
     bins:[...s.bins],timer:s.timer,press:pressState(s),inventory:inventory(s),total:s.total,won:s.won,
     effects:s.effects.map(e=>({...e}))}
 }
@@ -1460,7 +1573,7 @@ return {bounds,describe,snapshot,interpolate}
 })()
 
 // art/paint.mjs
-const module9=(()=>{
+const module11=(()=>{
 // Low-resolution drawing vocabulary. All coordinates refer to art pixels.
 const ink='#47353a'
 const wood='#884931'
@@ -1512,8 +1625,8 @@ return {ink,wood,cream,light,palettes,palette,rand,pen}
 })()
 
 // art/land.mjs
-const module10=(()=>{
-const {rand,cream,ink,wood}=module9
+const module12=(()=>{
+const {rand,cream,ink,wood}=module11
 const TW=32
 const TH=24
 function cloud(p,x,y,n){
@@ -1623,8 +1736,9 @@ function rim(p,P,x,y,w,h){
 function land(p,P,s){
   const {r,oval,box}=p, {left,right,bottom}=s.area
   const x=left*TW,w=(right-left)*TW,h=7*TH
-  rim(p,P,x,0,w,h)
-  if(bottom>7)rim(p,P,s.land===6?x:0,h,(s.land===6?22:s.land===5?17:12)*TW,4*TH)
+  if(s.plots)for(const plot of s.plots)rim(p,P,plot.x*TW,plot.y*TH,plot.w*TW,plot.h*TH)
+  else rim(p,P,x,0,w,h)
+  if(!s.plots&&bottom>7)rim(p,P,s.land===6?x:0,h,(s.land===6?22:s.land===5?17:12)*TW,4*TH)
   for(const tile of s.tiles){
     const u=tile.x*TW,v=tile.y*TH,random=rand(9405+tile.x*7121+tile.y*3021)
     if(tile.type==='wild')continue
@@ -1700,8 +1814,8 @@ return {TW,TH,vista,tree,blossoms,fence,land,fringe}
 })()
 
 // art/produce.mjs
-const module11=(()=>{
-const {cream,ink,wood}=module9
+const module13=(()=>{
+const {cream,ink,wood}=module11
 const greens=['#24573d','#50982e','#acd743']
 function leaves(p,x,y,n=1){
   const {r,line,oval}=p
@@ -1967,10 +2081,10 @@ return {fruitColors,fruit,campaignPlant,bed,drop,icon}
 })()
 
 // art/village.mjs
-const module12=(()=>{
-const {ink,wood,cream,light}=module9
-const {fruit,icon,drop}=module11
-const {tree,fence,blossoms}=module10
+const module14=(()=>{
+const {ink,wood,cream,light}=module11
+const {fruit,icon,drop}=module13
+const {tree,fence,blossoms}=module12
 const {builds,berries}=module2
 const roofs={
   home:['#933438','#d64632','#ff8045'],inn:['#88334d','#cc5370','#ff9388'],
@@ -2223,12 +2337,12 @@ return {structure,character}
 })()
 
 // art/parity.mjs
-const module13=(()=>{
+const module15=(()=>{
 // Independently drawn sprites for the reference-play campaign. This layer only reads render snapshots.
-const {rand}=module9
-const {TW,TH}=module10
+const {rand}=module11
+const {TW,TH}=module12
 const {builds}=module2
-const {fruit}=module11
+const {fruit}=module13
 
 const metal=['#273140','#4c5c72','#71869a','#a3b5c8','#d9dfe3']
 const colors={spray:'#73bbd4',pick:'#f0ce74',haul:'#a4ce7a',feed:'#f2b28a',muck:'#d69eb3',soil:'#b3cf9a',bee:'#e9c583'}
@@ -2501,14 +2615,14 @@ return {parityVista,parityFringe,parityLand,parityStructure,workerPose,parityWor
 })()
 
 // art/render.mjs
-const module14=(()=>{
-const {pen,palette,cream,ink}=module9
-const {TW,TH,vista,fringe,land}=module10
-const {structure,character}=module12
-const {parityVista,parityFringe,parityLand,parityStructure,parityWorker}=module13
-const {fruit,bed,icon}=module11
+const module16=(()=>{
+const {pen,palette,cream,ink}=module11
+const {TW,TH,vista,fringe,land}=module12
+const {structure,character}=module14
+const {parityVista,parityFringe,parityLand,parityStructure,parityWorker}=module15
+const {fruit,bed,icon}=module13
 const {builds,crops,berries,campaign}=module2
-const {interpolate}=module8
+const {interpolate}=module10
 const registry={vista,fringe,land,structure,character,fruit,bed,icon,palette}
 const referenceRegistry={...registry,vista:parityVista,fringe:parityFringe,land:parityLand,bed:(p,o,t)=>bed(p,o,t,true),
   structure:(p,P,o,t,s)=>parityStructure(p,P,o,t,s,structure),
@@ -2533,12 +2647,12 @@ function bounds(v,x,y,w,h){
 function camera(width,height,area,view){
   width=Math.max(1,width);height=Math.max(1,height)
   const turn=(view.turn||0)&3
-  const rect=bounds({turn},area.left,0,area.right-area.left,area.bottom)
+  const top=area.top||0,rect=bounds({turn},area.left,top,area.right-area.left,area.bottom-top)
   const span=rect.w,rows=rect.h
   const compact=width<720
   const fit=Math.min(width/(span+(compact?34:100)),height/(rows+82))
-  const expanded=span>12*TW||area.bottom>7
-  const reference=area.bottom===8&&span>=24*TW
+  const expanded=span>12*TW||rows>7*TH
+  const reference=rows===8*TH&&span>=24*TW
   const scale=(turn?fit:expanded?Math.max(reference&&compact?.9:.35,fit):Math.max(compact?.97:1.15,fit))*view.zoom
   const W=Math.round(width/scale),H=Math.round(height/scale)
   const x=Math.round((W-span)/2-rect.x+view.panX)
@@ -2627,6 +2741,26 @@ function motes(p,s,v,alpha){
     c.restore()
   }
 }
+function movePose(start,finish,progress){
+  const t=Math.max(0,Math.min(1,progress)),ease=t*t*(3-2*t)
+  return {position:{x:start.x+(finish.x-start.x)*ease,y:start.y+(finish.y-start.y)*ease},
+    lift:Math.sin(Math.PI*t)*5,progress:t}
+}
+function cart(p,x,y,pose,width){
+  const {r,oval}=p,half=Math.min(23,Math.max(10,width*.4))
+  oval('#45382c55',x,y+2,half+4,5)
+  r('#855a3c',x-half,y-5,2*half,5)
+  r('#e1b277',x-half,y-5,2*half,2)
+  if(pose.progress>.2&&pose.progress<.85){
+    const phase=(pose.progress*8)%1
+    oval('#e9d7a177',x-half-6-phase*7,y-1-phase*4,3+Math.round(phase*2),2)
+  }
+  for(const side of [-1,1]){
+    const u=x+side*(half-3)
+    oval('#3e4140',u,y,4,4);oval('#8b8371',u,y,2,2)
+    r('#e2c891',u+Math.round(Math.cos(pose.progress*45)*2),y+Math.round(Math.sin(pose.progress*45)*2),2)
+  }
+}
 function scene(p,art,P,s,v,ui,t,alpha,background){
   art.vista(p,P,v.W,v.H,v.horizon,t)
   p.move(v.x,v.y,()=>{
@@ -2635,8 +2769,16 @@ function scene(p,art,P,s,v,ui,t,alpha,background){
     highlights(p,s,ui,v)
     const elements=[]
     for(const o of s.objects){
-      const d=builds[o.kind],q=bounds(v,o.x,o.y,d.w,d.h),x=q.x+q.w/2,y=q.y+q.h
-      if(o.kind==='bed'&&!o.build){
+      const d=builds[o.kind],trip=ui.moves?.get(o.id),position=trip?.position||o,q=bounds(v,position.x,position.y,d.w,d.h),x=q.x+q.w/2,y=q.y+q.h
+      if(trip){
+        elements.push({y:y-3,draw:()=>{
+          cart(p,x,y-2,trip,q.w)
+          p.move(x,y-9-trip.lift,()=>{
+            if(o.kind==='bed'&&!o.build)art.bed(p,o,t)
+            else art.structure(p,P,o,t,s)
+          })
+        }})
+      }else if(o.kind==='bed'&&!o.build){
         p.move(x,y-12,()=>art.bed(p,o,t))
       }else elements.push({y:y-3,draw:()=>p.move(x,y-5,()=>art.structure(p,P,o,t,s))})
     }
@@ -2692,7 +2834,7 @@ function renderer(canvas,surface,providedArt){
       Object.assign(P,ui.theme==='dusk'?{grass:'#739e67',hi:'#8cb17b',low:'#649360',shade:'#446953'}:
         {grass:'#75a961',hi:'#9cbe86',low:'#6c9a5f',shade:'#547d55'})
     }
-    const code=[v.W,v.H,v.x,v.y,v.turn,s.land,ui.theme,s.map].join('/')
+    const code=[v.W,v.H,v.x,v.y,v.turn,s.layout||s.land,ui.theme,s.map].join('/')
     if(code!==stamp){
       cache=surface(v.W,v.H)
       const base=pen(cache.getContext('2d'))
@@ -2703,14 +2845,15 @@ function renderer(canvas,surface,providedArt){
   }
 }
 
-return {registry,referenceRegistry,camera,worldToScreen,tileAt,drawIcon,scene,renderer}
+return {registry,referenceRegistry,camera,worldToScreen,tileAt,drawIcon,movePose,scene,renderer}
 })()
 
 // ui/save.mjs
-const module15=(()=>{
+const module17=(()=>{
+const {validParcels}=module3
 const {maps,builds,crops,parcelsFor,VERSION,jobs,HZ,priorities,berries,campaign,referenceJobs}=module2
-const {ground,byId,used,ripe,yieldOf,spaceOf,isPress}=module3
-const {advance}=module7
+const {ground,byId,used,ripe,yieldOf,spaceOf,isPress}=module4
+const {advance}=module9
 const slot=map=>'orchard-circuit.v1.'+map
 const CATCHUP=600
 function encode(farm,stamp,rate){
@@ -2734,6 +2877,8 @@ function decode(raw){
   if('focusGrowth' in s)check(campaign(s)&&typeof s.focusGrowth==='boolean')
   if(s.map==='glen')check(natural(s.spores))
   check(s.land>=1&&s.land<=parcelsFor(s).length&&Array.isArray(s.bins)&&s.bins.length<=3&&s.bins.every(k=>produce(s,k))&&new Set(s.bins).size===s.bins.length)
+  if('seedOrder' in s)check(campaign(s)&&Array.isArray(s.seedOrder)&&s.seedOrder.length<=8&&new Set(s.seedOrder).size===s.seedOrder.length&&s.seedOrder.every(k=>known(crops,k)&&!!crops[k].gates))
+  if('parcelIds' in s)check(validParcels(s))
   check(s.records&&s.counts&&Array.isArray(s.awards)&&Array.isArray(s.effects)&&s.effects.length<=32)
   // These fields were added during v1 development. Default only absent fields.
   if(!Object.hasOwn(s,'name'))s.name=maps[s.map].name
@@ -2746,7 +2891,7 @@ function decode(raw){
   const counters=['bots','rich','berries','meals','sold','surplus','giants']
   check(counters.every(k=>natural(s.records[k]))&&Object.keys(s.records).length===counters.length)
   check(s.effects.every(e=>natural(e.time)&&natural(e.id)&&Number.isFinite(e.x)&&Number.isFinite(e.y)&&typeof e.text==='string'))
-  check(Array.isArray(s.objects)&&s.objects.length<=242&&Array.isArray(s.workers)&&s.workers.length>0&&s.workers.length<=s.objects.length)
+  check(Array.isArray(s.objects)&&s.objects.length<=(campaign(s)?1728:242)&&Array.isArray(s.workers)&&s.workers.length>0&&s.workers.length<=s.objects.length)
   const ids=new Set(),tiles=new Set()
   for(const o of [...s.objects,...s.workers]){
     check(natural(o.id)&&o.id<s.seq&&!ids.has(o.id))
@@ -2755,7 +2900,6 @@ function decode(raw){
   for(const o of s.objects){
     check(known(builds,o.kind)&&o.kind!=='patch'&&!builds[o.kind].plot&&Number.isInteger(o.x)&&Number.isInteger(o.y)&&natural(o.build))
     const d=builds[o.kind]
-    check(Math.abs(o.x)<(campaign(s)?85:20)&&o.y>=0&&o.y<11)
     for(const k of ['timer','soil','manure','age','left','water'])if(k in o)check(natural(o[k]))
     if('giant' in o)check(o.giant===true&&o.crop==='melon'&&!o.build&&o.left===1)
     if('cap' in o||'tune' in o)check(s.map==='glen'&&o.kind==='bed'&&!o.build)
@@ -2785,6 +2929,7 @@ function decode(raw){
     }else check(d&&w.role===(d.role||'all'))
     check(typeof w.name==='string'&&[w.x,w.y,w.px,w.py].every(Number.isFinite))
     check(priorities.includes(w.priority)&&typeof w.reason==='string'&&typeof w.bot==='boolean')
+    if('disabled' in w)check(w.bot&&typeof w.disabled==='boolean')
     check([w.power,w.can,w.range,w.speed,w.capacity].every(natural))
     const j=w.job
     if(j){
@@ -2829,7 +2974,7 @@ return {slot,CATCHUP,encode,decode,catchUp,write}
 })()
 
 // ui/story.mjs
-const module16=(()=>{
+const module18=(()=>{
 const {campaign}=module2
 
 function founderName(s){
@@ -2850,11 +2995,11 @@ return {founderName,storyPages}
 })()
 
 // ui/tutorial.mjs
-const module17=(()=>{
+const module19=(()=>{
 const {builds,campaign,nameOf,parcelsFor,referenceResidents}=module2
-const {ready}=module3
-const {locked,price}=module5
-const {founderName}=module16
+const {ready}=module4
+const {locked,price}=module6
+const {founderName}=module18
 
 function tutorialSteps(worker,seed,converter,parts,fuel){
  return [
@@ -2895,7 +3040,7 @@ function tutorialDeck(s){
    body:'Garden is for making the farm look the way you want. Build '+nameOf(s,'studio')+' to unlock decorations. These are optional; prioritize crops and automation first if you’re saving up.'},
   {id:'land',title:'When should I buy land?',open:true,starter:true,
    art:[['sun','Open a parcel'],['bed','Plan future fields'],['parts','Save for the price']],
-   body:main?'Buy land when you need more room for crops, stations or homes. The Land tab shows the next price. Owning all '+(parcelsFor(s).length-1)+' expansions unlocks the next farm.':'Buy land when you run short on grass. The Land tab shows the next parcel’s size and price.'},
+   body:main?'Buy land when you need more room for crops, stations or homes. In Land, choose which adjoining parcel to buy. Owning all '+(parcelsFor(s).length-1)+' expansions unlocks the next farm.':'Buy land when you run short on grass. The Land tab shows the next parcel’s size and price.'},
   {id:'inspect',title:'See what needs attention',open:true,starter:true,
    art:[['bed','Crop progress'],['spray','Bot range'],['store','Stored crops']],
    body:'Choose Inspect, then tap a tile to see what’s there. Beds show crop progress and thirst; bot stations show their coverage. Open Helpers for priorities or Storage to check supplies.'},
@@ -2910,7 +3055,7 @@ function tutorialDeck(s){
    body:main?'Open Land to buy the next parcel. After you own all '+(parcelsFor(s).length-1)+' expansions, open Farms to move on. Your current farm keeps its own save.':'Use your new acres for more beds, a closer well or extra storage. The Land tab shows the dimensions and price of the next parcel.'},
   {id:'seed-signs',title:'Let a helper replant',open:ready(s,'school'),need:'Finish '+nameOf(s,'school'),
    art:[['school',nameOf(s,'school')],['bed','Choose a bed'],[main?'wheat':'corn','Set its seed sign']],
-   body:main?'Inspect a bed and choose a crop sign for its patch. A sign costs 10 Spare Parts. Your helper replants empty signed beds, and paid seeds still cost parts. Choose Exempt to keep the patch manual.':'Inspect a bed and set its seed sign. Your helper replants that seed when the bed becomes empty. Paid seeds still cost parts. Use Exempt to keep a bed manual.'},
+   body:main?'Inspect a bed and choose a crop sign for its patch. A sign costs 10 Spare Parts. Splunk starts when three quarters of the patch is empty. Unsigned patches use recent crops; paid seeds still cost parts. Choose Exempt to keep the patch manual.':'Inspect a bed and set its seed sign. Your helper replants that seed when the bed becomes empty. Paid seeds still cost parts. Use Exempt to keep a bed manual.'},
   {id:'berries',title:'Make a berry and bee garden',open:ready(s,'apiary'),need:'Finish '+nameOf(s,'apiary'),
    art:[['apiary',nameOf(s,'apiary')],['hive',nameOf(s,'hive')],['bee','Berry Bot']],
    body:main?'Plant a berry bush you’ve unlocked, place a hive nearby, and add a Berry Bot in range to collect fruit for biofuel. Use the seed and building cards to check requirements.':'Put a skep within five tiles of your berry bushes. Pollination speeds up fruiting, and berry deliveries make fuel.'},
@@ -2934,16 +3079,18 @@ return {tutorialSteps,homeBenefit,categoryLessons,tutorialDeck,unreadTutorials}
 })()
 
 // ui/view.mjs
-const module18=(()=>{
-const {fuelFloor,fuelMinimum,fuelRate,saleCapacity}=module4
-const {storyPages,founderName}=module16
-const {categoryLessons,homeBenefit,tutorialDeck,unreadTutorials}=module17
+const module20=(()=>{
+const {seedingStatus}=module7
+const {ownedParcels,parcelChoices}=module3
+const {fuelFloor,fuelMinimum,fuelRate,saleCapacity}=module5
+const {storyPages,founderName}=module18
+const {categoryLessons,homeBenefit,tutorialDeck,unreadTutorials}=module19
 const {builds,crops,berries,parcelsFor,maps,badges,priorities,jobs,HZ,canVisit,campaign,routeMaps,seedKeys,nameOf,referenceJobs}=module2
-const {byId,ready,inventory,radius,maxPower,goalRequirements,waterNeed,thirsty,batchFuel,fuelWeight,growTicks,yieldOf,ripe,used,priceCharge,canCapacity}=module3
-const {available,price,harvestNeed,locked,upgradeCost,immovable}=module5
-const {describe}=module8
-const {pollinator,pressState}=module6
-const {drawIcon}=module14
+const {byId,ready,inventory,radius,maxPower,goalRequirements,waterNeed,thirsty,batchFuel,fuelWeight,growTicks,yieldOf,ripe,used,priceCharge,canCapacity}=module4
+const {available,price,harvestNeed,locked,upgradeCost,immovable}=module6
+const {describe}=module10
+const {pollinator,pressState}=module8
+const {drawIcon}=module16
 
 const el=id=>document.getElementById(id)
 const escapeText=str=>String(str).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
@@ -3040,8 +3187,24 @@ function catalog(s,v){
   }).join('')
 }
 function nextParcel(s){
-  const p=parcelsFor(s)[s.land]
-  return p?button('expand','Buy '+p[2]+' × '+p[3]+' land '+cost(p.slice(4)),'','primary'):'All parcels acquired'
+  return parcelChoices(s).length?button('land-pick','Choose new land', 'Choose new land','primary'):'All parcels acquired'
+}
+function landPicker(s,v){
+  const owned=ownedParcels(s),options=parcelChoices(s),all=[...owned,...options]
+  if(!options.length)return '<p>All parcels acquired.</p>'
+  const left=Math.min(...all.map(p=>p.x)),right=Math.max(...all.map(p=>p.x+p.w))
+  const top=Math.min(...all.map(p=>p.y)),bottom=Math.max(...all.map(p=>p.y+p.h))
+  const pos=p=>`left:${100*(p.x-left)/(right-left)}%;top:${100*(p.y-top)/(bottom-top)}%;width:${100*p.w/(right-left)}%;height:${100*p.h/(bottom-top)}%`
+  const selected=options.find(p=>p.id===v.landChoice)
+  const label=(p,i)=>p.side+' parcel '+(i+1)
+  const grid='<div class="land-map" aria-label="Land map, north up">'+owned.map((p,i)=>'<span class="land-owned" style="'+pos(p)+'" aria-hidden="true">'+(i===0?'Home':'')+'</span>').join('')+
+    options.map((p,i)=>'<button type="button" class="land-offer'+(p===selected?' picked':'')+'" data-do="land-choice:'+p.id+'" aria-label="'+label(p,i)+'" aria-pressed="'+(p===selected)+'" style="'+pos(p)+'">'+(i+1)+'</button>').join('')+'</div>'
+  const [parts,fuel]=selected?.cost||[0,0]
+  const short=selected&&(s.parts<parts||s.fuel<fuel)
+  const confirm=selected?row(label(selected,options.indexOf(selected))+' · '+selected.w+' × '+selected.h+' tiles',cost(selected.cost))+
+    '<div class="actions">'+button('expand:'+selected.id,'Buy selected parcel','','primary',!!short)+'</div>'+
+    (short?'<p>Not enough Spare Parts or Biofuel yet.</p>':''):'<p>Select a numbered parcel to see its size and price. Nothing is bought until you confirm.</p>'
+  return '<p>Pick adjoining land around your farm. Green is yours; numbered plots are available. North is up, regardless of camera rotation.</p>'+grid+confirm
 }
 function refresh(s,v){
   const inv=inventory(s),[heading,task,action,key]=quest(s)
@@ -3091,6 +3254,7 @@ function detail(s,v){
         button('tune:bulk','Bulk · +2 yield, +1 water','','',s.spores<2||o.tune==='bulk')+'</div>'
     }
     if(ready(s,'school')){
+      if(campaign(s)&&o.plot)content+='<p class="seeding-state">'+escapeText(seedingStatus(s,o))+'</p>'
       content+='<h4>'+(campaign(s)?'Crop sign · 10 spare parts per patch':'Seed sign')+' · '+(crops[o.sign]?.name||(o.sign==='skip'?'Exempt':'None'))+'</h4><div class="actions">'+seedKeys(s).filter(k=>!locked(s,k)).map(k=>button('sign:'+k,art(k,22),crops[k].name,o.sign===k?'primary':'')).join('')+button('sign:skip','Exempt')+'</div>'
     }
   }else if(o.stock)content=(campaign(s)?row('Shared crop stock',inventory(s).count):row('Storage',used(o)+' / '+d.storage))+button('inventory','Manage produce')
@@ -3126,12 +3290,14 @@ function workerInfo(s,w){
     if(ready(s,'shop'))detail+='<div class="actions">'+['speed','range','capacity'].map(k=>button('upgrade:'+w.id+':'+k,k+' '+w[k]+(w[k]<3?' '+cost(upgradeCost(w[k])):' MAX'),'','',w[k]===3)).join('')+'</div>'
     else detail+='Build '+nameOf(s,'shop')+' for upgrades.'
   }
+  if(w.bot)detail+='<div class="actions">'+button('bot-toggle:'+w.id,w.disabled?'Resume bot':'Park bot')+'</div>'+
+    '<p>'+(w.disabled?'This bot won’t take new jobs or spend fuel to recharge.':'Finishes its current job before returning to its station.')+'</p>'
   return detail
 }
 const pressInfo=s=>(campaign(s)||s.map==='steady')?'Three distinct crops combine their fuel values. Storage lists each contribution.':builds.press.info
 function book(s,v,inv){
   const page=v.book
-  const title={seed:'Seed requirements',menu:'Orchard Circuit',inventory:'Farm stores',fuel:'Biofuel market',crew:'Farmhands',goals:'Farm milestones',maps:'Choose a farm',guide:'Help and field guide',tutorial:'Farm tutorial','home-preview':'Before you build',story:'Postcards from Open Range',restore:'Import farm'}[page]
+  const title={seed:'Seed requirements',menu:'Orchard Circuit',inventory:'Farm stores',fuel:'Biofuel market',crew:'Farmhands',goals:'Farm milestones',maps:'Choose a farm',guide:'Help and field guide',tutorial:'Farm tutorial','home-preview':'Before you build','land-pick':'Choose new land',story:'Postcards from Open Range',restore:'Import farm'}[page]
   let content=''
   if(page==='menu'){
     content=row(escapeText(s.name),button('rename','Rename'))+'<p>'+maps[s.map].name+' · '+Math.floor(s.time/HZ/60)+' min farm time</p><div class="actions">'+
@@ -3148,7 +3314,7 @@ function book(s,v,inv){
   if(page==='fuel'){
     const n=saleCapacity(s),rate=fuelRate(s),min=fuelMinimum(s),floor=fuelFloor(s),want=s.fuelReserve??0
     const fmt=x=>x.toLocaleString('en-US')
-    content=row('Biofuel on hand',fmt(s.fuel))+row('Minimum for one recharge per bot',fmt(min))+
+    content=row('Biofuel on hand',fmt(s.fuel))+row('Minimum for one recharge per active bot',fmt(min))+
       row('Protected from sales',fmt(floor))+'<p class="fuel-note">This covers one full round of recharges, not future purchases or ongoing use. Keep extra for buildings and expansion.</p>'+
       '<section class="fuel-card"><h3>Sell biofuel</h3><p>'+fmt(n)+' available to sell · 1 Biofuel = '+rate+' Spare Parts</p><div class="actions fuel-quick">'+
       [1,10,100].map(k=>button('sell:'+k,'Sell '+k,'','',n<k)).join('')+'</div>'+
@@ -3169,6 +3335,7 @@ function book(s,v,inv){
     '<h4>Harvest ledger</h4>'+seedKeys(s).map(k=>row(art(k,23)+crops[k].name,(s.counts[k]||0)+' grown · '+(locked(s,k)||'Open'))).join('')
     if(ready(s,'hall'))content+='<h4>Quill’s records</h4>'+row('Batches pressed',s.batches)+keys(s.records).map(k=>row(k,s.records[k])).join('')
   }
+  if(page==='land-pick')content=landPicker(s,v)
   if(page==='home-preview'){
     const k=v.homePreview,d=builds[k],benefit=homeBenefit(s,k),err=available(s,k),existing=s.objects.find(o=>o.kind===k)
     const status=existing?(existing.build?'Under construction':'Already built'):err||'No charge until you place it on the farm.'
@@ -3229,8 +3396,8 @@ return {el,escapeText,put,quest,seedInfo,refresh}
 })()
 
 // ui/input.mjs
-const module19=(()=>{
-const {tileAt}=module14
+const module21=(()=>{
+const {tileAt}=module16
 function bindField(canvas,view,getCamera,tap,canPaint,hover=()=>{},leave=()=>{}){
   const fingers=new Map()
   let start=null,drag='',gap=0,last
@@ -3310,7 +3477,7 @@ return {bindField}
 })()
 
 // ui/sound.mjs
-const module20=(()=>{
+const module22=(()=>{
 // Original synthesized cues. No samples, network requests, or simulation state.
 const score={
  on:[[523,0,.15,.028]],
@@ -3368,19 +3535,20 @@ return {orderSound,farmSound,silenceSound,enableSound,chime}
 })()
 
 // ui/main.mjs
-const module21=(()=>{
-const {fuelMinimum,fuelRate,saleCapacity}=module4
+const module23=(()=>{
+const {parcelChoices}=module3
+const {fuelMinimum,fuelRate,saleCapacity}=module5
 const {builds,crops,HZ,canVisit,campaign,routeMaps,parcelsFor,nameOf}=module2
-const {newFarm,at,byId,radius,ground}=module3
-const {act,available,preview}=module5
-const {advance}=module7
-const {snapshot}=module8
-const {renderer,camera,drawIcon,worldToScreen}=module14
-const {encode,decode,write,slot,catchUp}=module15
-const {refresh,el,put,seedInfo}=module18
-const {bindField}=module19
-const {categoryLessons,tutorialDeck,unreadTutorials}=module17
-const {chime,enableSound,silenceSound,orderSound,farmSound}=module20
+const {newFarm,at,byId,radius,ground}=module4
+const {act,available,preview}=module6
+const {advance}=module9
+const {snapshot}=module10
+const {renderer,camera,drawIcon,worldToScreen,movePose}=module16
+const {encode,decode,write,slot,catchUp}=module17
+const {refresh,el,put,seedInfo}=module20
+const {bindField}=module21
+const {categoryLessons,tutorialDeck,unreadTutorials}=module19
+const {chime,enableSound,silenceSound,orderSound,farmSound}=module22
 
 const canvas=el('world'),dialog=el('book')
 const view={tab:'Seeds',key:'corn',selected:null,move:null,hover:null,theme:'noon',
@@ -3390,6 +3558,7 @@ const render=renderer(canvas,(w,h)=>{
 })
 drawIcon(el('logo').getContext('2d'),'sun',38)
 let farm,frame,toastId,lastSave=0,lastNow=performance.now(),acc=0,clock=0,lastDraw=-100,hiddenAt=0,protectedSlot=false
+const movingCarts=new Map()
 const rate=()=>view.pause?0:view.focus&&!campaign(farm)?.25:1
 function toast(text){
   clearTimeout(toastId)
@@ -3468,7 +3637,7 @@ function load(map,data){
     view.saveStatus='Storage unavailable or damaged. Local data untouched. Export to keep this session.'
     toast(view.saveStatus)
   }
-  clear();center()
+  clear();center();movingCarts.clear()
   Object.assign(view,{pause:data?.rate===0,focus:campaign(farm)?!!farm.focusGrowth:data?.rate===.25,tab:'Seeds',key:campaign(farm)?'wheat':'corn',pending:null})
   acc=0;lastNow=performance.now()
   if(elapsed>3)toast('Welcome back · '+Math.floor(elapsed)+' seconds of farm time')
@@ -3503,7 +3672,14 @@ function choose(k){
 function tap(t,quiet){
   const obj=at(farm,t.x,t.y)
   if(view.move){
-    if(command({type:'move',id:view.move,...t})){view.selected=view.move;view.move=null}
+    const origin=byId(farm,view.move)
+    const from=origin?{x:origin.x,y:origin.y}:null
+    if(command({type:'move',id:view.move,...t})){
+      if(from&&(from.x!==t.x||from.y!==t.y)&&!reduceMotion?.matches){
+        movingCarts.set(view.move,{from,to:t,start:performance.now(),duration:Math.min(2100,750+Math.hypot(t.x-from.x,t.y-from.y)*56)})
+      }
+      view.selected=null;view.move=null;save()
+    }
   }else if(view.key&&crops[view.key]&&obj?.kind==='bed'&&!obj.crop){
     command({type:'plant',key:view.key,...t},quiet)
     view.selected=null
@@ -3602,7 +3778,16 @@ function handle(action){
     case 'import':upload();break
     case 'restore':restore();break
     case 'move':view.move=view.selected;view.selected=null;break
-    case 'expand':if(command({type})){center();toast('New land opened!')}break
+    case 'land-pick':view.landChoice=null;openBook('land-pick');break
+    case 'land-choice':
+      if(parcelChoices(farm).some(p=>p.id===k)){view.landChoice=k;openBook('land-pick')}
+      break
+    case 'expand':
+      if(k&&command({type,key:k})){
+        center();save();openBook('');toast('New land opened!')
+      }
+      break
+    case 'bot-toggle':if(command({type,id:Number(k)}))save();break
     case 'recycle':if(command({type,id:view.selected}))clear();break
     case 'forage':case 'tune':case 'sign':command({type,id:view.selected,key:k});break
     case 'reorder':{command({type,id:Number(k),key:extra,step:Number(dir)});break}
@@ -3699,10 +3884,18 @@ document.addEventListener('keydown',e=>{
 })
 
 const reduceMotion=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')
-function overlay(){
+function overlay(now){
   const o=byId(farm,view.selected),moving=byId(farm,view.move)
   const key=moving?.kind||view.key,d=builds[key]
   const model={theme:view.theme,grid:!!d,reduceMotion:!!reduceMotion?.matches}
+  if(movingCarts.size){
+    model.moves=new Map()
+    for(const [id,trip] of movingCarts){
+      const progress=(now-trip.start)/trip.duration
+      if(progress>=1||model.reduceMotion)movingCarts.delete(id)
+      else model.moves.set(id,movePose(trip.from,trip.to,progress))
+    }
+  }
   if(key===(campaign(farm)?'wheat':'corn')&&!farm.total&&!farm.objects.some(o=>o.crop===key)){
     const suggestion=at(farm,6,3)
     if(suggestion?.kind==='bed'&&!suggestion.crop&&!suggestion.build)model.suggest={...suggestion,cropKey:key}
@@ -3753,7 +3946,7 @@ function loop(now){
   if(Date.now()-lastSave>8000)save()
   if(canvas.clientHeight<1||canvas.clientWidth<1)return
   const v=getCamera()
-  render(frame,v,overlay(),clock,acc)
+  render(frame,v,overlay(now),clock,acc)
   floats(v,acc)
 }
 document.addEventListener('visibilitychange',()=>{

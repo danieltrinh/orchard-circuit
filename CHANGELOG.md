@@ -1,5 +1,10 @@
 # Orchard Circuit changelog
 
+## Choose land and move by cart
+- Pick adjoining land on a map before paying, including north and south on the main farms. Existing villages stay where they are.
+- Buildings ride a small moving cart to their new spot. Reduced-motion players still get an instant, safe move.
+- More Rusty-style details: park a bot after its current job and it returns home without recharging. Inspect a patch to see what Splunk will plant or why he is waiting. Unsigned patches now prioritize recent unlocks.
+
 ## Category lessons and the biofuel market
 - Every farm tab now opens with a short illustrated lesson explaining the tools and when they help.
 - Tap Biofuel to sell 1, 10, 100 or all surplus. Set an optional reserve and enable the Market Bot to sell surplus automatically. Both kinds of sale hold back at least one recharge per existing bot.
