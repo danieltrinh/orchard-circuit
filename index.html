@@ -2316,17 +2316,22 @@ function parityStructure(p,P,o,t,s,fallback){
   for(let i=-width+8;i<width-3;i+=7)r(metal[0],i,-12,2,6)
   if(k!=='depot')r(colors[k],-2,-13,6,6)
 }
-function workerPose(w,t){
+function workerPose(w,t,animateIdle=true){
   const moving=w.px!==w.x||w.py!==w.y
   const action=moving?'travel':w.job?.work>0?(w.job.picked?'unload':w.job.kind):'idle'
   const stride=moving&&!w.bot?Math.round(Math.sin(t*16)*2):0
+  // Only the live, unassigned caretaker performs idle actions. No tasks or movement are created.
+  const resting=animateIdle&&action==='idle'&&!w.job&&!w.bot&&w.kind==='home'&&Number.isFinite(w.id)
+  const beat=t+(resting?w.id%5*.27:0),reach=(beat+7)%11.5
+  const stretch=resting?Math.max(0,Math.round(7*(1-Math.abs(reach-9)/.82))):0
   return {action,stride,wheel:moving&&w.bot?Math.floor(t*18)%4:0,
-    pulse:Math.sin(t*12),phase:(t*6)%1}
+    pulse:Math.sin(t*12),phase:(t*6)%1,stretch,
+    blink:resting&&beat%3.9>3.72,sway:resting?Math.round(Math.sin(beat*2)*.8):0}
 }
-function parityWorker(p,w,t,fallback){
+function parityWorker(p,w,t,fallback,animateIdle=true){
   if(w.role==='pet')return fallback(p,w,t)
   const {r,oval,box,move,line}=p
-  const {action,stride:step,wheel,pulse,phase}=workerPose(w,t)
+  const {action,stride:step,wheel,pulse,phase,blink,sway,stretch}=workerPose(w,t,animateIdle)
   const watering=action==='water',picking=action==='harvest'
   const edge='#292e3a',lamp=w.power===0?'#f18175':'#f6ffdd'
   const wheels=(span,y)=>{
@@ -2338,7 +2343,8 @@ function parityWorker(p,w,t,fallback){
   }
   const eyes=(x,y,width)=>{
     box('#34434a',x,y,width,7,edge)
-    r(lamp,x+2,y+2,2,3);r(lamp,x+width-4,y+2,2,3)
+    const height=blink?1:3
+    r(lamp,x+2,y+3-Math.floor(height/2),2,height);r(lamp,x+width-4,y+3-Math.floor(height/2),2,height)
   }
   oval('#23352662',0,1,w.kind==='haul'?14:10,3)
   move(0,-Math.abs(step)*.38,()=>{
@@ -2347,14 +2353,22 @@ function parityWorker(p,w,t,fallback){
         box('#7b6456',i*4-2,-6+i*step,5,7,edge)
         r('#e0aa70',i*4-1,-4+i*step,3,2)
       }
+      if(stretch)for(const side of [-1,1]){
+        const reach=side*(9+stretch),hand=-12-stretch*2
+        line(edge,side*7,-15,side*12,-14,5);line(edge,side*12,-14,reach,hand,5)
+        line('#c4835e',side*7,-15,side*12,-14,3);line('#d19568',side*12,-14,reach,hand,3)
+        box('#eab973',reach-2,hand-2,5,5,edge)
+      }
       box('#bf7755',-9,-17,18,13,edge)
       line('#795743',-7,-16,5,-7,2)
       box('#477b69',-5,-14,11,10,edge)
       r('#eccda4',-3,-11,3,2);r('#f0df9d',2,-8,2,1)
       box('#976037',6,-11,6,7,edge);r('#f5c574',8,-9,2,1)
-      oval(edge,0,-23,9,7);oval('#eab973',0,-23,8,6)
-      r('#ffe0a0',-5,-27,8,2);eyes(-5,-25,11)
-      box('#637d55',-7,-32,14,5,edge);r('#a2a864',-10,-28,20,2)
+      move(sway,stretch>=5?-1:0,()=>{
+        oval(edge,0,-23,9,7);oval('#eab973',0,-23,8,6)
+        r('#ffe0a0',-5,-27,8,2);eyes(-5,-25,11)
+        box('#637d55',-7,-32,14,5,edge);r('#a2a864',-10,-28,20,2)
+      })
       if(watering||w.job?.kind==='refill'){
         const tilt=watering?Math.round(2+pulse*2):0
         box('#78b9c6',8,-13+tilt,7,6,edge)
@@ -2423,7 +2437,7 @@ const {interpolate}=module7
 const registry={vista,fringe,land,structure,character,fruit,bed,icon,palette}
 const referenceRegistry={...registry,vista:parityVista,fringe:parityFringe,land:parityLand,bed:(p,o,t)=>bed(p,o,t,true),
   structure:(p,P,o,t,s)=>parityStructure(p,P,o,t,s,structure),
-  character:(p,w,t)=>parityWorker(p,w,t,character)}
+  character:(p,w,t,animateIdle)=>parityWorker(p,w,t,character,animateIdle)}
 // Turn the ground grid, not the canvas. Sprite art is always drawn screen-upright.
 function rotate(turn,x,y){
   switch(turn){
@@ -2553,7 +2567,7 @@ function scene(p,art,P,s,v,ui,t,alpha,background){
     }
     for(const w of s.workers){
       const pos=interpolate(w,alpha),q=point(v,pos.x+.5,pos.y+.5),x=q.x,y=q.y+.2*TH
-      elements.push({y:y+12,draw:()=>p.move(x,y,()=>art.character(p,w,t))})
+      elements.push({y:y+12,draw:()=>p.move(x,y,()=>art.character(p,w,t,!ui.reduceMotion))})
     }
     elements.sort((a,b)=>a.y-b.y).forEach(e=>e.draw())
     if(ui.suggest&&!ui.hover?.valid){
@@ -3434,10 +3448,11 @@ document.addEventListener('keydown',e=>{
   if(action){e.preventDefault();handle(action)}
 })
 
+const reduceMotion=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')
 function overlay(){
   const o=byId(farm,view.selected),moving=byId(farm,view.move)
   const key=moving?.kind||view.key,d=builds[key]
-  const model={theme:view.theme,grid:!!d}
+  const model={theme:view.theme,grid:!!d,reduceMotion:!!reduceMotion?.matches}
   if(key===(campaign(farm)?'wheat':'corn')&&!farm.total&&!farm.objects.some(o=>o.crop===key)){
     const suggestion=at(farm,6,3)
     if(suggestion?.kind==='bed'&&!suggestion.crop&&!suggestion.build)model.suggest={...suggestion,cropKey:key}

@@ -1,5 +1,8 @@
 # Orchard Circuit changelog
 
+## A breather between jobs
+- Bramble blinks, shifts his stance and occasionally stretches while waiting. He gets straight to work once there’s a task. This is visual only and respects reduced-motion settings.
+
 ## Turn the farm
 - The 90° button rotates the map left for portrait play or narrow browser windows. Four taps bring back the original view.
 - Characters, building art, and controls stay upright. The view preference is remembered in your browser without changing farm saves.
