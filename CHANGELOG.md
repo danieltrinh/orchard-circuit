@@ -1,5 +1,9 @@
 # Orchard Circuit changelog
 
+## Make building moves easier to see
+- Carts start visibly at the old site, travel more slowly, and show a dotted path and destination. Delayed browser frames no longer skip the trip.
+- Farm menu → Moving carts can show carts even when the device requests reduced motion. Inspect also offers an explicit one-time Move by cart in that case.
+
 ## Choose land and move by cart
 - Pick adjoining land on a map before paying, including north and south on the main farms. Existing villages stay where they are.
 - Buildings ride a small moving cart to their new spot. Reduced-motion players still get an instant, safe move.

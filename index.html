@@ -2746,11 +2746,21 @@ function movePose(start,finish,progress){
   return {position:{x:start.x+(finish.x-start.x)*ease,y:start.y+(finish.y-start.y)*ease},
     lift:Math.sin(Math.PI*t)*5,progress:t}
 }
+function cartProgress(trip,now){
+  const gap=trip.lastFrame==null?0:now-trip.lastFrame
+  trip.lastFrame=now
+  // Do not burn the animation between taps and the first frame, or during a suspended frame.
+  if(gap>0&&gap<250)trip.elapsed+=Math.min(90,gap)
+  return trip.elapsed/trip.duration
+}
 function cart(p,x,y,pose,width){
   const {r,oval}=p,half=Math.min(23,Math.max(10,width*.4))
   oval('#45382c55',x,y+2,half+4,5)
   r('#855a3c',x-half,y-5,2*half,5)
-  r('#e1b277',x-half,y-5,2*half,2)
+  r('#f5ca78',x-half-2,y-6,2*half+4,3)
+  r('#6a4d36',x+half,y-14,2,11)
+  r('#ffe18f',x+half+2,y-14,6,4)
+  r('#a86940',x+half+2,y-10,4,1)
   if(pose.progress>.2&&pose.progress<.85){
     const phase=(pose.progress*8)%1
     oval('#e9d7a177',x-half-6-phase*7,y-1-phase*4,3+Math.round(phase*2),2)
@@ -2767,6 +2777,11 @@ function scene(p,art,P,s,v,ui,t,alpha,background){
     if(background)p.c.drawImage(background,-v.x,-v.y)
     else groundArt(p,art,P,s,v,t)
     highlights(p,s,ui,v)
+    for(const trip of ui.moves?.values()||[]){
+      const q=point(v,trip.to.x+.5,trip.to.y+.5),a=point(v,trip.position.x+.5,trip.position.y+.5)
+      for(let i=1;i<=11;i++)p.oval('#fff0b57a',a.x+(q.x-a.x)*i/12,a.y+(q.y-a.y)*i/12,1,1)
+      outline(p,{...trip.to,w:trip.w,h:trip.h},'#ffe39a',v)
+    }
     const elements=[]
     for(const o of s.objects){
       const d=builds[o.kind],trip=ui.moves?.get(o.id),position=trip?.position||o,q=bounds(v,position.x,position.y,d.w,d.h),x=q.x+q.w/2,y=q.y+q.h
@@ -2845,7 +2860,7 @@ function renderer(canvas,surface,providedArt){
   }
 }
 
-return {registry,referenceRegistry,camera,worldToScreen,tileAt,drawIcon,movePose,scene,renderer}
+return {registry,referenceRegistry,camera,worldToScreen,tileAt,drawIcon,movePose,cartProgress,scene,renderer}
 })()
 
 // ui/save.mjs
@@ -3268,7 +3283,7 @@ function detail(s,v){
   const controls=['move','recycle'].map(k=>{
     const err=immovable(s,o,k==='recycle')
     return button(k,k==='move'?'Move':'Recycle +'+Math.floor(d.cost/2),err,'',!!err)
-  }).join('')
+  }).join('')+(v.cartReduced&&!immovable(s,o)?button('move-cart','Move by cart'):'')
   return `<div class="sheet">${button('clear',svg('close'),'Close','close')}<h3>${art(o.crop||o.kind,30)}${crops[o.crop]?.name||nameOf(s,o.kind)}</h3><div>${content}</div>${d.fixed?'':'<div class="actions">'+controls+'</div>'}</div>`
 }
 function petControl(s){
@@ -3301,7 +3316,7 @@ function book(s,v,inv){
   let content=''
   if(page==='menu'){
     content=row(escapeText(s.name),button('rename','Rename'))+'<p>'+maps[s.map].name+' · '+Math.floor(s.time/HZ/60)+' min farm time</p><div class="actions">'+
-    button('guide','Field guide')+button('crew','Crew & priorities')+button('goals','Milestones')+button('maps','Farms · Quick / Steady')+button('theme','Light · '+v.theme)+button('sound','Sound · '+(v.sound?'on':'off'))+'</div><h4>Local saves</h4><p>'+escapeText(v.saveStatus)+'</p><p>'+ (campaign(s)?'Leave this page open to keep the farm running. Progress stops when it closes.':'At most 10 minutes of time away counts. Pause before leaving to freeze the farm.') +'</p><div class="actions">'+button('save','Save now')+button('export','Export JSON')+button('import','Import JSON')+'</div>'
+    button('guide','Field guide')+button('crew','Crew & priorities')+button('goals','Milestones')+button('maps','Farms · Quick / Steady')+button('theme','Light · '+v.theme)+button('sound','Sound · '+(v.sound?'on':'off'))+button('cart-motion','Moving carts · '+(v.alwaysCart?'Always show':'Follow device'))+'</div><h4>Local saves</h4><p>'+escapeText(v.saveStatus)+'</p><p>'+ (campaign(s)?'Leave this page open to keep the farm running. Progress stops when it closes.':'At most 10 minutes of time away counts. Pause before leaving to freeze the farm.') +'</p><div class="actions">'+button('save','Save now')+button('export','Export JSON')+button('import','Import JSON')+'</div>'
   }
   if(page==='restore')content='<p>Replace '+maps[v.pending.farm.map].name+' with the imported farm at '+v.pending.farm.total+' produce? The existing save will be backed up locally.</p><div class="actions">'+button('restore','Import and switch','','primary')+button('menu','Cancel')+'</div>'
   if(page==='inventory'){
@@ -3543,7 +3558,7 @@ const {newFarm,at,byId,radius,ground}=module4
 const {act,available,preview}=module6
 const {advance}=module9
 const {snapshot}=module10
-const {renderer,camera,drawIcon,worldToScreen,movePose}=module16
+const {renderer,camera,drawIcon,worldToScreen,movePose,cartProgress}=module16
 const {encode,decode,write,slot,catchUp}=module17
 const {refresh,el,put,seedInfo}=module20
 const {bindField}=module21
@@ -3551,8 +3566,9 @@ const {categoryLessons,tutorialDeck,unreadTutorials}=module19
 const {chime,enableSound,silenceSound,orderSound,farmSound}=module22
 
 const canvas=el('world'),dialog=el('book')
+const reduceMotion=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')
 const view={tab:'Seeds',key:'corn',selected:null,move:null,hover:null,theme:'noon',
-  zoom:1,panX:0,panY:0,turn:0,pause:false,focus:false,sound:false,unlocked:0,book:'',tutorialSeen:{},saveStatus:'Autosaves on this device.'}
+  zoom:1,panX:0,panY:0,turn:0,pause:false,focus:false,sound:false,alwaysCart:false,cartReduced:!!reduceMotion?.matches,unlocked:0,book:'',tutorialSeen:{},saveStatus:'Autosaves on this device.'}
 const render=renderer(canvas,(w,h)=>{
   const c=document.createElement('canvas');c.width=w;c.height=h;return c
 })
@@ -3567,6 +3583,7 @@ function toast(text){
 }
 function update(){
   frame=snapshot(farm)
+  view.cartReduced=!view.alwaysCart&&!!reduceMotion?.matches
   if(campaign(farm)&&farm.land===parcelsFor(farm).length)view.unlocked=Math.max(view.unlocked,routeMaps.indexOf(farm.map)+1)
   refresh(farm,view)
 }
@@ -3649,6 +3666,7 @@ try{
   view.unlocked=Number(localStorage.getItem('orchard-circuit.route'))||0
   active=localStorage.getItem('orchard-circuit.active')||'orchard'
   view.turn=(Number(localStorage.getItem('orchard-circuit.turn'))||0)&3
+  view.alwaysCart=localStorage.getItem('orchard-circuit.always-cart')==='1'
   const seen=JSON.parse(localStorage.getItem('orchard-circuit.tutorial-seen')||'{}')
   if(seen&&typeof seen==='object'&&!Array.isArray(seen))view.tutorialSeen=seen
 }catch{}
@@ -3675,10 +3693,14 @@ function tap(t,quiet){
     const origin=byId(farm,view.move)
     const from=origin?{x:origin.x,y:origin.y}:null
     if(command({type:'move',id:view.move,...t})){
-      if(from&&(from.x!==t.x||from.y!==t.y)&&!reduceMotion?.matches){
-        movingCarts.set(view.move,{from,to:t,start:performance.now(),duration:Math.min(2100,750+Math.hypot(t.x-from.x,t.y-from.y)*56)})
+      if(from&&(from.x!==t.x||from.y!==t.y)){
+        if(view.forceCart||view.alwaysCart||!reduceMotion?.matches){
+          const d=builds[origin.kind]
+          movingCarts.set(view.move,{from,to:t,w:d.w,h:d.h,elapsed:0,duration:Math.min(3400,2250+Math.hypot(t.x-from.x,t.y-from.y)*60)})
+          toast('Moving '+nameOf(farm,origin.kind)+' by cart')
+        }else toast('Moved instantly · Reduce Motion is on')
       }
-      view.selected=null;view.move=null;save()
+      view.forceCart=false;view.selected=null;view.move=null;save()
     }
   }else if(view.key&&crops[view.key]&&obj?.kind==='bed'&&!obj.crop){
     command({type:'plant',key:view.key,...t},quiet)
@@ -3732,6 +3754,10 @@ function handle(action){
     case 'pause':view.pause=!view.pause;save();break
     case 'focus':view.focus=!view.focus;if(campaign(farm))farm.focusGrowth=view.focus;view.pause=false;save();break
     case 'sound':view.sound=!view.sound;enableSound(view.sound);break
+    case 'cart-motion':
+      view.alwaysCart=!view.alwaysCart
+      try{localStorage.setItem('orchard-circuit.always-cart',view.alwaysCart?'1':'0')}catch{}
+      break
     case 'theme':view.theme=view.theme==='noon'?'dusk':'noon';break
     case 'center':center();break
     case 'rotate':
@@ -3777,7 +3803,7 @@ function handle(action){
     case 'export':download();break
     case 'import':upload();break
     case 'restore':restore();break
-    case 'move':view.move=view.selected;view.selected=null;break
+    case 'move':case 'move-cart':view.move=view.selected;view.forceCart=type==='move-cart';view.selected=null;break
     case 'land-pick':view.landChoice=null;openBook('land-pick');break
     case 'land-choice':
       if(parcelChoices(farm).some(p=>p.id===k)){view.landChoice=k;openBook('land-pick')}
@@ -3883,7 +3909,6 @@ document.addEventListener('keydown',e=>{
   if(action){e.preventDefault();handle(action)}
 })
 
-const reduceMotion=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')
 function overlay(now){
   const o=byId(farm,view.selected),moving=byId(farm,view.move)
   const key=moving?.kind||view.key,d=builds[key]
@@ -3891,9 +3916,9 @@ function overlay(now){
   if(movingCarts.size){
     model.moves=new Map()
     for(const [id,trip] of movingCarts){
-      const progress=(now-trip.start)/trip.duration
-      if(progress>=1||model.reduceMotion)movingCarts.delete(id)
-      else model.moves.set(id,movePose(trip.from,trip.to,progress))
+      const progress=cartProgress(trip,now)
+      if(progress>=1)movingCarts.delete(id)
+      else model.moves.set(id,{...movePose(trip.from,trip.to,(progress-.12)/.78),to:trip.to,w:trip.w,h:trip.h})
     }
   }
   if(key===(campaign(farm)?'wheat':'corn')&&!farm.total&&!farm.objects.some(o=>o.crop===key)){
@@ -3949,6 +3974,7 @@ function loop(now){
   render(frame,v,overlay(now),clock,acc)
   floats(v,acc)
 }
+reduceMotion?.addEventListener?.('change',update)
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){
     silenceSound();hiddenAt=Date.now();save()
