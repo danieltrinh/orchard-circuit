@@ -1,5 +1,9 @@
 # Orchard Circuit changelog
 
+## Easier touch play
+- Crew & priorities is now available from the Farm menu, including in landscape where the worker card is tucked away.
+- Increased the height of small-screen controls, kept the active tab readable after tapping, and removed the unrelated pet hint from campaign crew screens.
+
 ## A farm worth looking at
 - Bramble’s cottage has a terracotta roof, a lit window, and a small flower box. The well has a crossbar and bucket; the biofuel converter has a distinct brass base.
 - Wheat, radishes, and cabbage look different even before harvest. Quieter meadow texture and shaded plot edges improve contrast without changing where you can build.

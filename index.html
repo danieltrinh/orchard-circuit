@@ -145,6 +145,12 @@ dialog p{font-size:14px;font-weight:500;line-height:1.55}
 .story-picture{margin:8px 0 12px;display:grid;place-items:center;min-height:116px;border-radius:10px;border:1px solid #d3b677;background:radial-gradient(ellipse at 50% 22%,#fff4bc,#e0eab2 58%,#b6cc85);color:#5b6340}
 #item-tooltip{position:fixed;z-index:20;pointer-events:none;max-width:min(290px,calc(100vw - 16px));padding:8px 10px;border-radius:8px;border:1px solid #a9ad75;background:#263d32;color:#fff3d4;box-shadow:0 4px 12px #13291b44;font-size:13px;font-weight:600;line-height:1.38}
 @media(max-width:720px){#hint{line-height:1.25;white-space:normal;text-wrap:pretty}}
+
+/* Keep the current tab legible after a tap and on devices with a mouse. */
+nav button.active,nav button.active:hover:not(:disabled){background:#276749;color:#fff7db}
+@media(max-width:720px){
+  #tools button,#zoom button{min-height:40px}
+}
 </style>
 <link rel="icon" href="data:,">
 </head>
@@ -2913,7 +2919,7 @@ function book(s,v,inv){
   let content=''
   if(page==='menu'){
     content=row(escapeText(s.name),button('rename','Rename'))+'<p>'+maps[s.map].name+' · '+Math.floor(s.time/HZ/60)+' min farm time</p><div class="actions">'+
-    button('guide','Field guide')+button('goals','Milestones')+button('maps','Farms · Quick / Steady')+button('theme','Light · '+v.theme)+button('sound','Sound · '+(v.sound?'on':'off'))+'</div><h4>Local saves</h4><p>'+escapeText(v.saveStatus)+'</p><p>'+ (campaign(s)?'Leave this page open to keep the farm running. Progress stops when it closes.':'At most 10 minutes of time away counts. Pause before leaving to freeze the farm.') +'</p><div class="actions">'+button('save','Save now')+button('export','Export JSON')+button('import','Import JSON')+'</div>'
+    button('guide','Field guide')+button('crew','Crew & priorities')+button('goals','Milestones')+button('maps','Farms · Quick / Steady')+button('theme','Light · '+v.theme)+button('sound','Sound · '+(v.sound?'on':'off'))+'</div><h4>Local saves</h4><p>'+escapeText(v.saveStatus)+'</p><p>'+ (campaign(s)?'Leave this page open to keep the farm running. Progress stops when it closes.':'At most 10 minutes of time away counts. Pause before leaving to freeze the farm.') +'</p><div class="actions">'+button('save','Save now')+button('export','Export JSON')+button('import','Import JSON')+'</div>'
   }
   if(page==='restore')content='<p>Replace '+maps[v.pending.farm.map].name+' with the imported farm at '+v.pending.farm.total+' produce? The existing save will be backed up locally.</p><div class="actions">'+button('restore','Import and switch','','primary')+button('menu','Cancel')+'</div>'
   if(page==='inventory'){
@@ -2923,7 +2929,7 @@ function book(s,v,inv){
       row('Fossils',s.fossils)+row('Lifetime produce',s.total)+
       (ready(s,'hall')?chip('market','Sell surplus · '+(s.market?'on':'off'),s.market)+'<p>Near capacity, Quill trades extras for 1 part each. Quill keeps two per kind when possible and always leaves one free.</p>':'<p>Build the Almanac to automate surplus sales.</p>')
   }
-  if(page==='crew')content='<p>Bots spend '+priceCharge(s)+' fuel per charge. A priority changes the next task. Inspect a station to see its range.</p>'+petControl(s)+s.workers.map(w=>'<section>'+workerInfo(s,w)+'</section>').join('')
+  if(page==='crew')content='<p>Bots spend '+priceCharge(s)+' fuel per charge. A priority changes the next task. Inspect a station to see its range.</p>'+(campaign(s)?'':petControl(s))+s.workers.map(w=>'<section>'+workerInfo(s,w)+'</section>').join('')
   if(page==='goals'){
     const overview=campaign(s)?'<h3>Grow an automated farm</h3><p>Harvest crops for Spare Parts. Turn three different crops into Biofuel, then use it to power bots. Buy all eight expansion plots to unlock more farms. There’s no timer, and you can keep tending a finished farm.</p>'+row(maps[s.map].name+' expansions',(s.land-1)+' / '+(parcelsFor(s).length-1))+button('maps','See other farms')+button('story','Read the story'):'<h3>Raise the Daystar</h3><p>Grow enough produce, build cottages, and expand the farm to qualify.</p>'
     content=overview+goalRequirements(s).map(([n,m,k])=>row(k,n+' / '+m)+bar(n,m)).join('')+button('choose:tower','Daystar '+cost(price(s,'tower')))+
