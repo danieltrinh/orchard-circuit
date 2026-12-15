@@ -154,6 +154,26 @@ nav button.active,nav button.active:hover:not(:disabled){background:#276749;colo
 
 #zoom .turn-view{gap:3px;min-width:52px;white-space:nowrap}
 #zoom .turn-view span{font-size:12px}
+
+/* A compact deck of illustrated lessons, separate from the reference guide. */
+#tools .help-button{position:relative;font-weight:900}
+.tutorial-new{position:absolute;z-index:1;right:-4px;top:-7px;padding:0 4px;border:1px solid #7e472a;border-radius:8px;background:#ffd479;color:#56311e;font-size:9px;line-height:14px}
+.tutorial-card{margin:10px 0 13px;padding:15px;border:1px solid #c5a56c;border-radius:14px;background:linear-gradient(150deg,#f7ecbd,#f8e2b2);box-shadow:inset 0 1px #fff8dd,0 2px #bb8c4e45;touch-action:pan-y}
+.tutorial-card h3{margin:8px 0;color:#245940;outline:none;font-size:22px}
+.tutorial-card p{margin:0}
+.tutorial-meta{display:flex;gap:5px;flex-wrap:wrap;justify-content:space-between;font-size:11px;color:#624a35}
+.tutorial-card-new{padding:1px 7px;background:#dce9b6;color:#285139;border-radius:10px}
+.tutorial-card .tutorial-pictures{padding:7px 4px;margin:10px 0 12px;border-radius:11px;background:linear-gradient(#d8e8b7,#c4d995);gap:4px}
+.tutorial-card .tutorial-pictures div{border:0;background:none}
+.tutorial-card .tutorial-pictures canvas{max-width:100%;height:auto}
+.tutorial-nav{display:grid;grid-template-columns:1fr 1fr}
+.tutorial-nav button{min-height:44px}
+.tutorial-links button{min-height:34px}
+.tutorial-locked{margin:12px 0;color:#634b32;font-size:12px}
+.tutorial-locked summary{cursor:pointer}
+.tutorial-locked li{padding:4px 0}
+.tutorial-locked small{display:block;color:#73573b}
+@media(max-width:420px){.tutorial-card{padding:12px}.tutorial-card .tutorial-pictures canvas{width:57px}}
 </style>
 <link rel="icon" href="data:,">
 </head>
@@ -1863,7 +1883,16 @@ function drop(p,x,y){
 function icon(p,k,x=0,y=0){
   const {r,oval,move,box,line,star}=p
   move(x,y,()=>{
-    if(k==='parts'){
+    if(k==='seed-packet'){
+      box('#efd29a',-8,-10,17,21,'#835b41')
+      r('#d17f52',-6,-8,13,4);r('#fbe6ac',-6,-3,13,9);r('#ba7754',-5,8,11,1)
+      for(const [u,v] of [[-3,0],[2,-1],[1,3]]){oval('#a3643b',u,v,2,1);r('#dca558',u-1,v-1,2)}
+    }else if(k==='sprout'){
+      oval('#573b35',0,6,10,4);oval('#a26844',0,5,9,3)
+      r('#3c7349',-1,-5,2,12);r('#98be5c',0,-4,1,10)
+      oval('#427b42',-4,-4,5,3);oval('#81aa48',-5,-5,4,2)
+      oval('#367247',4,-7,5,3);oval('#a3c35a',5,-8,4,2)
+    }else if(k==='parts'){
       for(let i=0;i<8;i++){
         const x=Math.round(8*Math.cos(i*.785)),y=Math.round(8*Math.sin(i*.785))
         box('#ffb63b',x-2,y-2,5,5,'#7c4028')
@@ -2774,21 +2803,63 @@ return {founderName,storyPages}
 
 // ui/tutorial.mjs
 const module16=(()=>{
+const {campaign,nameOf,parcelsFor}=module2
+const {ready}=module3
+const {locked,price}=module4
+const {founderName}=module15
+
 function tutorialSteps(worker,seed,converter,parts,fuel){
  return [
-  {title:'Plant a row',art:[[seed.toLowerCase(),seed+' seeds'],['bed','Empty bed'],[seed.toLowerCase(),'Growing crop']],body:'Choose '+seed+' in Seeds and tap an empty brown square. Drag across empty squares to sow a row.'},
+  {title:'Plant a row',art:[['seed-packet',seed+' seeds'],['bed','Empty bed'],['sprout','Growing crop']],body:'Choose '+seed+' in Seeds and tap an empty brown square. Drag across empty squares to sow a row.'},
   {title:'Let '+worker+' work',art:[['caretaker',worker],['well','Fetch water'],['parts','Earn parts']],body:worker+' fetches water and harvests ripe crops on their own. When a crop is spent, replant the empty square yourself. Open the worker card for job priorities.'},
   {title:'Turn crops into automation',art:[['press',converter],['fuel','Biofuel'],['spray','Water Bot']],body:'Stock three different crops for the '+converter+'. Keep fuel for charging. Under Bots, choose Water Bot ('+parts+' Spare Parts and '+fuel+' Biofuel), then tap grass near the beds. Your worker builds it.'}
  ]
 }
 
-return {tutorialSteps}
+
+function tutorialDeck(s){
+ const main=campaign(s),converter=nameOf(s,'press'),[parts,fuel]=price(s,'spray')
+ const intro=tutorialSteps(founderName(s),main?'Wheat':'Corn',converter,parts,fuel)
+ return [
+  ...intro.map((step,i)=>({...step,id:['plant','water','automate'][i],open:true,starter:true})),
+  {id:'fuel-trade',title:'Put biofuel to work',open:s.batches>0,need:'Make your first batch of biofuel',
+   art:[['press',converter],['fuel','Fuel for charges'],['parts','Sell the surplus']],
+   body:'Tap the storage counter to sell extra biofuel for Spare Parts. Leave some fuel in reserve so bots can recharge when they run out.'},
+  {id:'bot-crew',title:'Give each bot a job',open:s.records.bots>0,need:'Finish building your first bot',
+   art:[['spray','Waters plants'],['pick','Picks ripe crops'],['haul','Supplies the converter']],
+   body:'Open the crew panel to see each bot’s job. Inspect its station to see its range on the map. Put the station near the beds or machines it serves; a nearby well saves watering trips.'},
+  {id:'expand',title:'Grow beyond the fence',open:s.land>1,need:'Buy your first expansion plot',
+   art:[['bed','Room to plant'],['depot','More storage'],['sun',main?'Unlock more farms':'Expand your farm']],
+   body:main?'Open Land to buy the next parcel. After you own all '+(parcelsFor(s).length-1)+' expansions, open Farms to move on. Your current farm keeps its own save.':'Use your new acres for more beds, a closer well or extra storage. The Land tab shows the dimensions and price of the next parcel.'},
+  {id:'seed-signs',title:'Let a helper replant',open:ready(s,'school'),need:'Finish '+nameOf(s,'school'),
+   art:[['school',nameOf(s,'school')],['bed','Choose a bed'],[main?'wheat':'corn','Set its seed sign']],
+   body:main?'Inspect a bed and choose a crop sign for its patch. A sign costs 10 Spare Parts. Your helper replants empty signed beds, and paid seeds still cost parts. Choose Exempt to keep the patch manual.':'Inspect a bed and set its seed sign. Your helper replants that seed when the bed becomes empty. Paid seeds still cost parts. Use Exempt to keep a bed manual.'},
+  {id:'berries',title:'Make a berry and bee garden',open:ready(s,'apiary'),need:'Finish '+nameOf(s,'apiary'),
+   art:[['apiary',nameOf(s,'apiary')],['hive',nameOf(s,'hive')],['bee','Berry Bot']],
+   body:main?'Plant a berry bush you’ve unlocked, place a hive nearby, and add a Berry Bot in range to collect fruit for biofuel. Use the seed and building cards to check requirements.':'Put a skep within five tiles of your berry bushes. Pollination speeds up fruiting, and berry deliveries make fuel.'},
+  {id:'fossils',title:'Turn fossils into a livestock pen',open:ready(s,'museum'),need:'Finish '+nameOf(s,'museum'),
+   art:[['dig','Dig site'],['fossil','Three fossils'],['pen','Woolly pen']],
+   body:'Build a dig site and let the barn helper recover fossils. With three fossils you can add a pen. Feed the animal from your farm’s crop supply to start producing manure.'},
+  {id:'compost',title:'Feed the soil',open:ready(s,'compost'),need:'Finish '+nameOf(s,'compost'),
+   art:[['pen','Manure'],['compost',nameOf(s,'compost')],['soil','Fertilizer Bot']],
+   body:'A pen makes manure when fed. It can go to the fertilizer facility, where it becomes rich soil. Place the fertilizer bot near the beds you want to enrich for bigger harvests.'},
+  ...(main?[]:[{id:'melon',title:'Grow a giant melon',open:!locked(s,'melon'),need:'Unlock Melon by harvesting 65 produce',
+   art:[['melon','Plant three'],['bed','Use a horizontal row'],['store','Leave storage room']],
+   body:'Plant three melons side by side before the middle one ripens. Its crown marks a giant melon. Keep enough space in one store for the whole harvest.'}])
+ ]
+}
+function unreadTutorials(s,seen,deck=tutorialDeck(s)){
+ const keys=seen?.[s.map]
+ return deck.filter(x=>x.open&&!x.starter&&!(Array.isArray(keys)&&keys.includes(x.id)))
+}
+
+return {tutorialSteps,tutorialDeck,unreadTutorials}
 })()
 
 // ui/view.mjs
 const module17=(()=>{
 const {storyPages,founderName}=module15
-const {tutorialSteps}=module16
+const {tutorialDeck,unreadTutorials}=module16
 const {builds,crops,berries,parcelsFor,maps,badges,priorities,jobs,HZ,canVisit,campaign,routeMaps,seedKeys,nameOf,referenceJobs}=module2
 const {byId,ready,inventory,radius,maxPower,goalRequirements,waterNeed,thirsty,batchFuel,fuelWeight,growTicks,yieldOf,ripe,used,priceCharge,canCapacity}=module3
 const {available,price,harvestNeed,locked,upgradeCost,immovable}=module4
@@ -2898,10 +2969,11 @@ function refresh(s,v){
     ...(s.fossils?[['fossil',s.fossils,'Fossils','inventory']]:[])
   ].map(([k,n,text,target])=>button(target,art(k,26)+'<span><small>'+text+'</small>'+n+'</span>',text+' · Open storage','',false,text+' — '+resourceHelp[k])).join(''))
   put('pace',button('maps',campaign(s)?'Farms ▾':s.map==='steady'?'Steady ▾':'Quick / Steady ▾','Choose a farm'))
+  const unread=unreadTutorials(s,v.tutorialSeen).length
   put('tools',button('sound',svg(v.sound?'sound':'mute'),v.sound?'Mute':'Enable sound','audio')+
     button('focus',svg('focus')+'<span>Focus</span>',campaign(s)?'Focus · crops grow half as fast':'Focus · quarter speed',v.focus?'primary':'')+
     button('pause',svg(v.pause?'play':'pause'),v.pause?'Resume':'Pause',v.pause?'primary':'')+
-    button('guide','?','Help and tutorial')+button('menu',svg('menu',23),'Farm menu'))
+    button('tutorial','?'+(unread?'<b class="tutorial-new" aria-hidden="true">New</b>':''),'Help and tutorial'+(unread?', '+unread+' new '+(unread===1?'lesson':'lessons'):''),'help-button')+button('menu',svg('menu',23),'Farm menu'))
   const maxLand=parcelsFor(s).length-1
   const goalText=campaign(s)?'Expand to unlock farms':'Build an automated farm'
   const progress=campaign(s)?' · '+(s.land-1)+'/'+maxLand+' plots':''
@@ -2977,7 +3049,7 @@ function workerInfo(s,w){
 const pressInfo=s=>(campaign(s)||s.map==='steady')?'Three distinct crops combine their fuel values. Storage lists each contribution.':builds.press.info
 function book(s,v,inv){
   const page=v.book
-  const title={seed:'Seed requirements',menu:'Orchard Circuit',inventory:'Farm stores',crew:'Farmhands',goals:'Farm milestones',maps:'Choose a farm',guide:'Help and field guide',tutorial:'First steps',story:'Postcards from Open Range',restore:'Import farm'}[page]
+  const title={seed:'Seed requirements',menu:'Orchard Circuit',inventory:'Farm stores',crew:'Farmhands',goals:'Farm milestones',maps:'Choose a farm',guide:'Help and field guide',tutorial:'Farm tutorial',story:'Postcards from Open Range',restore:'Import farm'}[page]
   let content=''
   if(page==='menu'){
     content=row(escapeText(s.name),button('rename','Rename'))+'<p>'+maps[s.map].name+' · '+Math.floor(s.time/HZ/60)+' min farm time</p><div class="actions">'+
@@ -3017,12 +3089,23 @@ function book(s,v,inv){
       (index+1<chapters.length?button('story-step:'+(index+1),'Next postcard','','primary'):'')+button('close','Back to farm')+'</div>'
   }
   if(page==='tutorial'){
-    const step=v.tutorial||0,[parts,fuel]=price(s,'spray')
-    const lesson=tutorialSteps(founderName(s),campaign(s)?'Wheat':'Corn',nameOf(s,'press'),parts,fuel)[step]
-    const picture='<figure class="tutorial-pictures" aria-label="Illustrated steps">'+lesson.art.map(([key,label])=>'<div>'+art(key,52)+'<small>'+escapeText(label)+'</small></div>').join('')+'</figure>'
-    content='<p>Step '+(step+1)+' of 3</p><h4>'+escapeText(lesson.title)+'</h4>'+picture+'<p>'+escapeText(lesson.body)+'</p><div class="actions">'+
-      (step?button('tutorial-step:'+(step-1),'Back'):'')+
-      (step<2?button('tutorial-step:'+(step+1),'Next','','primary')+button('close','Skip tutorial'):button('close','Back to the farm','','primary'))+'</div>'
+    const deck=tutorialDeck(s),open=deck.filter(x=>x.open),index=Math.max(0,open.findIndex(x=>x.id===v.tutorial)),lesson=open[index]
+    const unread=unreadTutorials(s,v.tutorialSeen,deck),next=open[index+1],previous=open[index-1]
+    const picture='<figure class="tutorial-pictures" aria-label="Illustrated steps">'+lesson.art.map(([key,label])=>'<div>'+art(key,66)+'<small>'+escapeText(label)+'</small></div>').join('')+'</figure>'
+    const pending=deck.filter(x=>!x.open)
+    content='<article class="tutorial-card" aria-labelledby="lesson-title"><div class="tutorial-meta">'+
+      '<span>Card '+(index+1)+' of '+open.length+' · '+(lesson.starter?'First steps':'Farm skills')+'</span>'+
+      (v.tutorialFresh===lesson.id?'<b class="tutorial-card-new">New lesson</b>':'')+'</div>'+
+      '<h3 id="lesson-title" tabindex="-1">'+escapeText(lesson.title)+'</h3>'+picture+'<p>'+escapeText(lesson.body)+'</p></article>'+
+      '<div class="actions tutorial-nav">'+
+      button('tutorial-step:'+(previous?.id||lesson.id),'Previous','','',!previous)+
+      button('tutorial-step:'+(next?.id||lesson.id),'Next','','primary',!next)+'</div>'+
+      '<div class="actions tutorial-links">'+
+      (unread.length?button('tutorial-step:'+unread[0].id,'New lessons ('+unread.length+')'):'')+
+      (index?button('tutorial-step:plant','First card'):'')+
+      button('guide','Field guide')+button('story','Read the story')+
+      button('close',lesson.id==='automate'?'Back to the farm':'Back to farm')+'</div>'+
+      (pending.length?'<details class="tutorial-locked"><summary>'+pending.length+' lessons unlock as you grow</summary><ul>'+pending.map(x=>'<li>'+escapeText(x.title)+' <small>'+escapeText(x.need)+'</small></li>').join('')+'</ul></details>':'')
   }
   if(page==='guide')content=`${button('tutorial','Start tutorial','','primary')}${button('story','Read the story')}<h4>Three colors of sunshine</h4><p>${campaign(s)?'Six crops are planted for you. Use the starting 400 spare parts and 8 biofuel for two bots, or expand the plot and build one bot.':'Select Corn and tap an empty brown bed.'} Drag across beds to plant a row. ${escapeText(founderName(s))} waters, picks and carries the harvest. Each pick earns parts and counts toward new seeds.</p>
   <p>The ${nameOf(s,'press')} takes three different crops. Grow missing colors or trade excess from Storage. A shiny crop is ready. A blue drop needs water. ${campaign(s)?'Water opens each growth stage. '+pressInfo(s)+' Save 140 parts and 4 fuel for a Water Bot.':s.map==='steady'?'In Steady each watering unlocks one stage. Growth stops at the next blue drop. '+pressInfo(s)+' Build Six beds for 16 parts while the corn grows. Save 4 fuel for Water Bot.':'Each crop needs all its water before the growth timer starts.'}</p>
@@ -3032,7 +3115,7 @@ function book(s,v,inv){
   <h4>Beyond crops</h4><p>Honey lodge unlocks berry bushes and hives. Put them within five tiles of each other for extra fuel. The Fossil hut opens dig sites. Spend three fossils on a pen, supply it with crops and build a composter. Helpers spread rich soil for bigger yields.</p>
   <h4>Copper Glen</h4><p>Every 15 seconds a mushroom can appear on a free, unsigned or exempt bed. Up to four grow at once. Inspect to gather one spore, or wait one flush for two. Planting gathers it too. Spend two spores on an empty bed to shorten growth or increase both yield and thirst. Tuning lasts through replanting.</p>
   <h4>Controls</h4><p>Inspect structures to move or recycle them once idle and empty. Drag grass or right drag to pan. Scroll or pinch to zoom. Tap 90° to turn the map left; four turns return to the original view. Escape clears selection, Space pauses, F toggles Focus. Use the menu for goals, lighting, sound and saves.</p>`
-  return button('close',svg('close'),'Close','close')+'<h2>'+title+'</h2>'+content+(page==='menu'?'':'<div class="actions">'+button('menu','Farm menu')+'</div>')
+  return button('close',svg('close'),'Close','close')+'<h2>'+title+'</h2>'+content+(['menu','tutorial'].includes(page)?'':'<div class="actions">'+button('menu','Farm menu')+'</div>')
 }
 
 return {el,escapeText,put,quest,seedInfo,refresh}
@@ -3188,11 +3271,12 @@ const {renderer,camera,drawIcon,worldToScreen}=module13
 const {encode,decode,write,slot,catchUp}=module14
 const {refresh,el,put,seedInfo}=module17
 const {bindField}=module18
+const {tutorialDeck,unreadTutorials}=module16
 const {chime,enableSound,silenceSound,orderSound,farmSound}=module19
 
 const canvas=el('world'),dialog=el('book')
 const view={tab:'Seeds',key:'corn',selected:null,move:null,hover:null,theme:'noon',
-  zoom:1,panX:0,panY:0,turn:0,pause:false,focus:false,sound:false,unlocked:0,book:'',saveStatus:'Autosaves on this device.'}
+  zoom:1,panX:0,panY:0,turn:0,pause:false,focus:false,sound:false,unlocked:0,book:'',tutorialSeen:{},saveStatus:'Autosaves on this device.'}
 const render=renderer(canvas,(w,h)=>{
   const c=document.createElement('canvas');c.width=w;c.height=h;return c
 })
@@ -3221,6 +3305,26 @@ function openBook(page){
   refresh(farm,view)
   if(!dialog.open)dialog.showModal()
   dialog.scrollTop=0
+}
+function openTutorial(id){
+  const deck=tutorialDeck(farm)
+  const unread=unreadTutorials(farm,view.tutorialSeen,deck)
+  const lesson=id?deck.find(x=>x.open&&x.id===id):unread[0]||deck[0]
+  if(!lesson)return
+  view.tutorial=lesson.id
+  view.tutorialFresh=unread.some(x=>x.id===lesson.id)?lesson.id:null
+  if(view.tutorialFresh){
+    const prior=view.tutorialSeen[farm.map]
+    view.tutorialSeen[farm.map]=[...(Array.isArray(prior)?prior:[]),lesson.id]
+    try{localStorage.setItem('orchard-circuit.tutorial-seen',JSON.stringify(view.tutorialSeen))}catch{}
+  }
+  openBook('tutorial')
+  el('lesson-title')?.focus({preventScroll:true})
+}
+function turnTutorial(delta){
+  const cards=tutorialDeck(farm).filter(x=>x.open)
+  const index=cards.findIndex(x=>x.id===view.tutorial)
+  if(cards[index+delta])openTutorial(cards[index+delta].id)
 }
 function save(){
   if(protectedSlot)return false
@@ -3268,6 +3372,8 @@ try{
   view.unlocked=Number(localStorage.getItem('orchard-circuit.route'))||0
   active=localStorage.getItem('orchard-circuit.active')||'orchard'
   view.turn=(Number(localStorage.getItem('orchard-circuit.turn'))||0)&3
+  const seen=JSON.parse(localStorage.getItem('orchard-circuit.tutorial-seen')||'{}')
+  if(seen&&typeof seen==='object'&&!Array.isArray(seen))view.tutorialSeen=seen
 }catch{}
 canvas.dataset.turn=view.turn
 load(active)
@@ -3360,8 +3466,8 @@ function handle(action){
     case 'close':view.pending=null;openBook('');break
     case 'story':view.story=0;openBook('story');break
     case 'story-step':view.story=Math.max(0,Math.min(3,Number(k)||0));openBook('story');break
-    case 'tutorial':view.tutorial=0;openBook('tutorial');break
-    case 'tutorial-step':view.tutorial=Math.max(0,Math.min(2,Number(k)||0));openBook('tutorial');break
+    case 'tutorial':openTutorial();break
+    case 'tutorial-step':openTutorial(k);break
     case 'menu':case 'inventory':case 'goals':case 'guide':case 'crew':case 'maps':
       view.pending=null;openBook(type);break
     case 'map':
@@ -3441,8 +3547,24 @@ function mapTip(e){
   showTip(canvas,text,e.clientX+9,e.clientY-6)
 }
 dialog.addEventListener('cancel',e=>{e.preventDefault();handle('close')})
+let lessonSwipe
+dialog.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='touch'&&e.isPrimary&&view.book==='tutorial'&&e.target.closest('.tutorial-card'))
+    lessonSwipe={id:e.pointerId,x:e.clientX,y:e.clientY}
+})
+dialog.addEventListener('pointercancel',()=>{lessonSwipe=null})
+dialog.addEventListener('pointerup',e=>{
+  const begin=lessonSwipe
+  lessonSwipe=null
+  if(!begin||e.pointerId!==begin.id||view.book!=='tutorial')return
+  const x=e.clientX-begin.x,y=e.clientY-begin.y
+  if(Math.abs(x)>52&&Math.abs(y)<Math.abs(x)*.65)turnTutorial(x<0?1:-1)
+})
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&!itemTip.hidden){e.preventDefault();hideTip();return}
+  if(dialog.open&&view.book==='tutorial'&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
+    if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();turnTutorial(e.key==='ArrowRight'?1:-1);return}
+  }
   if(dialog.open||e.metaKey||e.ctrlKey||e.altKey||e.repeat)return
   const action={Escape:'clear',' ':'pause',f:'focus','+':'zoomin','-':'zoomout','0':'center'}[e.key]
   if(action){e.preventDefault();handle(action)}

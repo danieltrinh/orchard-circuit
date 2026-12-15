@@ -1,5 +1,9 @@
 # Orchard Circuit changelog
 
+## Illustrated tutorial deck
+- Help opens picture cards with Previous, Next, arrow keys and touch swipes. The full field guide is still available.
+- Advanced lessons unlock when their farm milestones are reached. A New badge opens the next unread lesson; read status is remembered for each farm in this browser.
+
 ## A breather between jobs
 - Bramble blinks, shifts his stance and occasionally stretches while waiting. He gets straight to work once there’s a task. This is visual only and respects reduced-motion settings.
 
