@@ -15,3 +15,6 @@
 
 ## Item descriptions
 - Hover or focus seeds, buildings, bots, or resources for a readable description. Hover placed buildings and growing crops to identify them; on touch, tap a catalog item for details or use Inspect on the farm.
+
+## Quiet farm sounds
+- Replaced the generic click and constant harvest chimes with soft, distinct cues for sowing, construction, first harvest, first bot, expansion, and actual biofuel batches. Farm sound starts muted and goes silent immediately when muted or sent to the background. No external audio assets.

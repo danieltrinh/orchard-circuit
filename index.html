@@ -2891,24 +2891,60 @@ return {bindField}
 
 // ui/sound.mjs
 const module19=(()=>{
-// Tiny two-oscillator chimes, opt-in after a user gesture.
-let audio
+// Original synthesized cues. No samples, network requests, or simulation state.
+const score={
+ on:[[523,0,.15,.028]],
+ seed:[[315,0,.08,.04],[219,.025,.09,.026]],
+ build:[[175,0,.1,.05],[350,.045,.145,.025]],
+ harvest:[[439,0,.11,.032],[587,.075,.18,.027]],
+ fuel:[[329,0,.16,.036],[493,.085,.17,.03],[659,.17,.24,.022]],
+ milestone:[[392,0,.16,.035],[523,.08,.18,.028],[783,.17,.26,.028]]
+}
+let audio,bus,enabled=false,last=-Infinity
+const voices=new Set()
+function orderSound(type){
+ return type==='plant'?'seed':type==='build'||type==='move'?'build':type==='expand'?'milestone':null
+}
+function farmSound(before,after){
+ if(after.land>before.land||after.won&&!before.won||(after.records?.bots??0)>(before.records?.bots??0))return 'milestone'
+ if(after.batches>before.batches)return 'fuel'
+ return before.total===0&&after.total>0?'harvest':null
+}
+function silenceSound(){
+ if(!audio)return
+ for(const voice of voices)try{voice.stop(audio.currentTime)}catch{}
+ voices.clear()
+}
+function enableSound(value){
+ enabled=!!value
+ if(!enabled){silenceSound();return}
+ try{
+   audio??=new AudioContext()
+   if(!bus){bus=audio.createGain();bus.gain.value=.7;bus.connect(audio.destination)}
+   if(audio.state==='suspended')audio.resume().then(()=>chime('on')).catch(()=>{})
+   else chime('on')
+ }catch{/* Audio is optional. */}
+}
 function chime(kind){
-  try{
-    audio??=new AudioContext()
-    if(audio.state==='suspended')audio.resume()
-    const notes=kind==='fuel'?[392,494,587,784]:kind==='pick'?[523,659]:[330,440]
-    notes.forEach((pitch,i)=>{
-      const o=audio.createOscillator(),g=audio.createGain(),start=audio.currentTime+i*.08
-      o.type='sine';o.frequency.value=pitch;g.gain.setValueAtTime(.001,start)
-      g.gain.exponentialRampToValueAtTime(.055,start+.012)
-      g.gain.exponentialRampToValueAtTime(.0001,start+.36)
-      o.connect(g);g.connect(audio.destination);o.start(start);o.stop(start+.37)
-    })
-  }catch{/* Sound is optional on browsers without Web Audio. */}
+ if(!enabled||document.hidden||!score[kind]||audio?.state!=='running')return
+ const t=audio.currentTime
+ if(kind!=='on'&&t-last<(kind==='seed'?.16:.09))return
+ last=t
+ for(const [pitch,offset,length,level] of score[kind]){
+   const o=audio.createOscillator(),g=audio.createGain(),start=t+offset
+   o.type=kind==='build'?'triangle':'sine'
+   o.frequency.setValueAtTime(pitch,start)
+   if(kind==='seed')o.frequency.exponentialRampToValueAtTime(pitch*.58,start+length)
+   g.gain.setValueAtTime(.0001,start)
+   g.gain.exponentialRampToValueAtTime(level,start+.009)
+   g.gain.exponentialRampToValueAtTime(.0001,start+length)
+   o.connect(g);g.connect(bus);voices.add(o)
+   o.onended=()=>{voices.delete(o);o.disconnect();g.disconnect()}
+   o.start(start);o.stop(start+length+.015)
+ }
 }
 
-return {chime}
+return {orderSound,farmSound,silenceSound,enableSound,chime}
 })()
 
 // ui/main.mjs
@@ -2922,7 +2958,7 @@ const {renderer,camera,drawIcon}=module13
 const {encode,decode,write,slot,catchUp}=module14
 const {refresh,el,put,seedInfo}=module17
 const {bindField}=module18
-const {chime}=module19
+const {chime,enableSound,silenceSound,orderSound,farmSound}=module19
 
 const canvas=el('world'),dialog=el('book')
 const view={tab:'Seeds',key:'corn',selected:null,move:null,hover:null,theme:'noon',
@@ -3006,7 +3042,7 @@ load(active)
 function command(a,quiet=false){
   const err=act(farm,a)
   if(err){if(!quiet)toast(err);return false}
-  if(view.sound)chime('tap')
+  if(view.sound)chime(orderSound(a.type))
   return true
 }
 function choose(k){
@@ -3073,7 +3109,7 @@ function handle(action){
   switch(type){
     case 'pause':view.pause=!view.pause;save();break
     case 'focus':view.focus=!view.focus;if(campaign(farm))farm.focusGrowth=view.focus;view.pause=false;save();break
-    case 'sound':view.sound=!view.sound;if(view.sound)chime('fuel');break
+    case 'sound':view.sound=!view.sound;enableSound(view.sound);break
     case 'theme':view.theme=view.theme==='noon'?'dusk':'noon';break
     case 'center':center();break
     case 'zoomin':scale(1.25);break
@@ -3217,12 +3253,9 @@ function loop(now){
   if(!view.pause)clock+=Math.min(dt,.1)
   acc+=dt*HZ*rate()
   if(acc>=1){
-    const old=frame
+    const old={total:farm.total,batches:farm.batches,land:farm.land,won:farm.won,records:{bots:farm.records.bots}}
     advance(farm,Math.floor(acc));acc%=1
-    if(view.sound){
-      if(farm.fuel>old.fuel)chime('fuel')
-      else if(farm.total>old.total)chime('pick')
-    }
+    if(view.sound)chime(farmSound(old,farm))
     if(farm.won&&!old.won)toast('Daystar lit!')
     update()
   }
@@ -3234,7 +3267,7 @@ function loop(now){
 }
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){
-    hiddenAt=Date.now();save()
+    silenceSound();hiddenAt=Date.now();save()
   }else if(hiddenAt){
     const time=catchUp({farm,stamp:hiddenAt,rate:rate()},Date.now())
     hiddenAt=0;lastNow=performance.now()
