@@ -134,6 +134,14 @@ dialog p{font-size:14px;font-weight:500;line-height:1.55}
   .brand{display:none}
   #pace button{font-size:11px;white-space:normal;max-width:52px}
 }
+
+/* Goal and help stay in the presentation layer. */
+#quest .goal-strip{display:flex;min-height:20px;width:100%;padding:5px 9px 3px;border:0;border-bottom:1px solid #ceb282;border-radius:10px 10px 0 0;background:#eedaa9;color:#4b5436;font-size:11px;text-align:left;justify-content:flex-start;line-height:1.25}
+#quest .goal-strip b{color:#286447}
+.tutorial-pictures{margin:8px 0 12px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.tutorial-pictures div{display:flex;align-items:center;flex-direction:column;justify-content:space-between;padding:7px 3px;border:1px solid #d3b677;border-radius:10px;background:linear-gradient(#ecf3c5,#ebcf98)}
+.tutorial-pictures small{display:block;text-align:center;color:#394b32;line-height:1.2;font-weight:700;overflow-wrap:anywhere}
+@media(max-width:720px){#quest .goal-strip{font-size:10px;padding:4px 6px}}
 </style>
 <link rel="icon" href="data:,">
 </head>
@@ -2136,7 +2144,12 @@ function parityLand(p,P,s){
       continue
     }
     r(tile.type==='wild'?'#8d9aad':P.grass,x,y,TW,TH)
-    for(let i=0;i<37;i++)r(tile.type==='wild'?(i%3?'#7e8b9f':'#b6bec2'):(i%3===1?P.hi:P.low),x+rng()*(TW-3),y+rng()*(TH-2),i%3+1)
+    for(let i=0;i<23;i++)r(tile.type==='wild'?(i%3?'#7e8b9f':'#b6bec2'):(i%3===1?P.hi:P.low),x+rng()*(TW-3),y+rng()*(TH-2),i%3+1)
+    if(tile.type==='grass'&&(tile.x*11+tile.y*7)%9===0){
+      r('#3e773b',x+7,y+15,1,5);r('#6e9b46',x+5,y+16,5,1)
+      r('#edc982',x+6,y+13,3,2);r('#fff0bb',x+7,y+12,1,1)
+      r('#72a95c',x+10,y+18,2,1)
+    }
     if(tile.type==='wild'&&(tile.x+tile.y*3)%7===0){
       box('#9aa2a3',x+7,y+4,16,12,metal[1]);r(metal[3],x+9,y+6,11,3)
       r('#af7f53',x+12,y+10,5,3)
@@ -2170,10 +2183,11 @@ function parityStructure(p,P,o,t,s,fallback){
       r(tone[y%6===0?2:1],-half,-76+y,2*half+1,1)
       for(let i=-half+2;i<half;i+=5)r(tone[0],i,-76+y,1)
     }
+    r(tone[2],-w,-46,w*2+1,2);r('#ead0a0',-w+5,-43,w*2-9,2)
     box(metal[0],-11,-37,23,40)
     r('#556780',-8,-36,17,4);r('#141f28',-8,-31,17,32)
     box('#b1884c',w-17,-33,10,15,metal[0]);r('#e7bf77',w-14,-30,4,4)
-    box('#283940',-w+7,-30,11,12,metal[0]);r('#a1e0c7',-w+9,-28,6,5)
+    box('#283940',-w+7,-30,11,12,metal[0]);r('#a1e0c7',-w+9,-28,6,5);r('#d7f3d4',-w+9,-28,2,2)
     for(let i=0;i<9;i++){
       const a=(t*.75+i)*Math.PI*2/9
       r('#de9d55',Math.cos(a)*7-2,Math.sin(a)*7-54,4,4)
@@ -2515,9 +2529,9 @@ return {slot,CATCHUP,encode,decode,catchUp,write}
 const module15=(()=>{
 function tutorialSteps(worker,seed,converter,parts,fuel){
  return [
-  {title:'Plant a row',body:'Choose '+seed+' in Seeds and tap an empty brown square. Drag across empty squares to sow a row.'},
-  {title:'Let '+worker+' work',body:worker+' fetches water and harvests ripe crops on their own. When a crop is spent, replant the empty square yourself. Open the worker card for job priorities.'},
-  {title:'Turn crops into automation',body:'Stock three different crops for the '+converter+'. Keep fuel for charging. Under Bots, choose Water Bot ('+parts+' Spare Parts and '+fuel+' Biofuel), then tap grass near the beds. Your worker builds it.'}
+  {title:'Plant a row',art:[[seed.toLowerCase(),seed+' seeds'],['bed','Empty bed'],[seed.toLowerCase(),'Growing crop']],body:'Choose '+seed+' in Seeds and tap an empty brown square. Drag across empty squares to sow a row.'},
+  {title:'Let '+worker+' work',art:[['well','Fetch water'],[seed.toLowerCase(),'Care for crops'],['parts','Earn parts']],body:worker+' fetches water and harvests ripe crops on their own. When a crop is spent, replant the empty square yourself. Open the worker card for job priorities.'},
+  {title:'Turn crops into automation',art:[['press',converter],['fuel','Biofuel'],['spray','Water Bot']],body:'Stock three different crops for the '+converter+'. Keep fuel for charging. Under Bots, choose Water Bot ('+parts+' Spare Parts and '+fuel+' Biofuel), then tap grass near the beds. Your worker builds it.'}
  ]
 }
 
@@ -2637,7 +2651,10 @@ function refresh(s,v){
     button('focus',svg('focus')+'<span>Focus</span>',campaign(s)?'Focus · crops grow half as fast':'Focus · quarter speed',v.focus?'primary':'')+
     button('pause',svg(v.pause?'play':'pause'),v.pause?'Resume':'Pause',v.pause?'primary':'')+
     button('guide','?','Help and tutorial')+button('menu',svg('menu',23),'Farm menu'))
-  put('quest',button(action,(key==='Land'?svg(key,29):art(key,34))+'<span><strong>'+heading+'</strong><small>'+task+'</small></span>'+svg('arrow',16)))
+  const maxLand=parcelsFor(s).length-1
+  const goalText=campaign(s)?'Expand to unlock farms':'Build an automated farm'
+  const progress=campaign(s)?' · '+(s.land-1)+'/'+maxLand+' plots':''
+  put('quest',button('goals','<span><b>Farm goal</b> · '+goalText+progress+'</span>','Farm goal: '+goalText+progress,'goal-strip')+button(action,(key==='Land'?svg(key,29):art(key,34))+'<span><strong>'+heading+'</strong><small>'+task+'</small></span>'+svg('arrow',16)))
   put('press',`<div class="press-head"><b>${nameOf(s,'press')}</b><small>${pressState(s)}</small></div><div class="bins">${[0,1,2].map(i=>'<i>'+(s.bins[i]?art(s.bins[i],22):'+')+'</i>').join('')}${svg('arrow',16)}${art('fuel',21)}<b>${(campaign(s)||s.map==='steady')&&s.bins.length<3?(s.bins.length?batchFuel(s)+'+':'?'):batchFuel(s)}</b></div>${s.timer?bar((campaign(s)?18*HZ:16)-s.timer,campaign(s)?18*HZ:16):''}${button('sell','Sell 1 '+art('fuel',16)+' for '+(campaign(s)?10:12)+' '+art('parts',16),'Sell one biofuel','',!s.fuel)}`)
   put('worker',button('crew','<i class="online"></i><b>'+escapeText(s.workers[0].name)+'</b> '+escapeText(describe(s,s.workers[0]))+(s.workers.length>1?' · +'+(s.workers.length-1):''),'Helpers and priorities'))
   put('zoom',button('zoomin',svg('plus'),'Zoom in')+button('center',svg('center'),'Fit farm')+button('zoomout',svg('minus'),'Zoom out'))
@@ -2725,7 +2742,8 @@ function book(s,v,inv){
   }
   if(page==='crew')content='<p>Bots spend '+priceCharge(s)+' fuel per charge. A priority changes the next task. Inspect a station to see its range.</p>'+petControl(s)+s.workers.map(w=>'<section>'+workerInfo(s,w)+'</section>').join('')
   if(page==='goals'){
-    content='<p>Buy every parcel in each campaign farm to open the next. The Daystar is optional.</p>'+goalRequirements(s).map(([n,m,k])=>row(k,n+' / '+m)+bar(n,m)).join('')+button('choose:tower','Daystar '+cost(price(s,'tower')))+
+    const overview=campaign(s)?'<h3>Grow an automated farm</h3><p>Harvest crops for Spare Parts. Turn three different crops into Biofuel, then use it to power bots. Buy all eight expansion plots to unlock more farms. There’s no timer, and you can keep tending a finished farm.</p>'+row(maps[s.map].name+' expansions',(s.land-1)+' / '+(parcelsFor(s).length-1))+button('maps','See other farms'):'<h3>Raise the Daystar</h3><p>Grow enough produce, build cottages, and expand the farm to qualify.</p>'
+    content=overview+goalRequirements(s).map(([n,m,k])=>row(k,n+' / '+m)+bar(n,m)).join('')+button('choose:tower','Daystar '+cost(price(s,'tower')))+
     '<h4>Badges · '+s.awards.length+' / '+badges.length+'</h4>'+badges.map(([name,goal])=>row((s.awards.includes(name)?'★ ':'☆ ')+name,goal)).join('')+
     '<h4>Harvest ledger</h4>'+seedKeys(s).map(k=>row(art(k,23)+crops[k].name,(s.counts[k]||0)+' grown · '+(locked(s,k)||'Open'))).join('')
     if(ready(s,'hall'))content+='<h4>Quill’s records</h4>'+row('Batches pressed',s.batches)+keys(s.records).map(k=>row(k,s.records[k])).join('')
@@ -2742,7 +2760,8 @@ function book(s,v,inv){
   if(page==='tutorial'){
     const step=v.tutorial||0,[parts,fuel]=price(s,'spray')
     const lesson=tutorialSteps(s.workers[0].name,campaign(s)?'Wheat':'Corn',nameOf(s,'press'),parts,fuel)[step]
-    content='<p>Step '+(step+1)+' of 3</p><h4>'+escapeText(lesson.title)+'</h4><p>'+escapeText(lesson.body)+'</p><div class="actions">'+
+    const picture='<figure class="tutorial-pictures" aria-label="Illustrated steps">'+lesson.art.map(([key,label])=>'<div>'+art(key,52)+'<small>'+escapeText(label)+'</small></div>').join('')+'</figure>'
+    content='<p>Step '+(step+1)+' of 3</p><h4>'+escapeText(lesson.title)+'</h4>'+picture+'<p>'+escapeText(lesson.body)+'</p><div class="actions">'+
       (step?button('tutorial-step:'+(step-1),'Back'):'')+
       (step<2?button('tutorial-step:'+(step+1),'Next','','primary')+button('close','Skip tutorial'):button('close','Back to the farm','','primary'))+'</div>'
   }

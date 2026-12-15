@@ -4,3 +4,8 @@
 - Added a visible Help button and a skippable three-step tutorial on sowing, Rusty’s automatic work, and the first Water Bot.
 - Kept simulation, map unlocks, and save format unchanged.
 - Existing sound remains opt-in. See SOUND-PLAN.md for sound design and validation.
+
+## Clear goals and illustrated help
+- The farm now shows the long-term goal and current expansion count above the next action.
+- The tutorial illustrates planting, automatic work, and biofuel-powered bots with game sprites.
+- Freshened Open Range with less terrain speckle, subtle wildflowers, and brighter building trim. Simulation rules, save format, and runtime remain unchanged.
