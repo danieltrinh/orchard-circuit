@@ -1,5 +1,8 @@
 # Orchard Circuit changelog
 
+## Find berry bushes faster
+- Build lists unlocked berry bushes first, with Blueberries at the start of the campaign berry list. Locked berries follow in progression order. Prices and unlock requirements are unchanged.
+
 ## Make building moves easier to see
 - Carts start visibly at the old site, travel more slowly, and show a dotted path and destination. Delayed browser frames no longer skip the trip.
 - Farm menu → Moving carts can show carts even when the device requests reduced motion. Inspect also offers an explicit one-time Move by cart in that case.

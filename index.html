@@ -3184,6 +3184,7 @@ const seedInfo=(s,k,o)=>{
   const label=o?.giant?'Crown melon':d.name
   return `${label} · ${waterNeed(s,k,o)} water · ${growTicks(o||{crop:k},s)/HZ}s growth · ${o?yieldOf(o):d.yield} × ${d.value} parts${d.again?' · '+(d.again+1)+' harvests':''}${(campaign(s)||s.map==='steady')?' · +'+fuelWeight(k)+' fuel':''}`
 }
+const berryRank=k=>berries[k].gates?berries[k].fuel:berries[k].need||0
 function catalog(s,v){
   const prompts={Seeds:'How do seeds work?',Build:'What should I build?',Bots:'How do bots help?',Homes:'Why build homes?',Garden:'What’s Garden for?',Land:'When should I expand?',Look:'How do I inspect?'}
   const prompt=prompts[v.tab]
@@ -3191,6 +3192,15 @@ function catalog(s,v){
   if(v.tab==='Look')return lesson+ `<div class="actions">${button('crew',svg('Bots')+' Helpers')}${button('inventory',art('store')+' Storage')}${button('goals',art('sun')+' Goals')}${button('guide','Field guide')}</div>`
   if(v.tab==='Land')return lesson+`<div class="actions">${nextParcel(s)}${button('maps',svg('Land')+' Other farms')}</div>`
   const isSeed=v.tab==='Seeds',items=isSeed?seedKeys(s).sort((a,b)=>crops[a].need-crops[b].need):keys(builds).filter(k=>builds[k].tab===v.tab&&(!campaign(s)||!['patch','bed','tower'].includes(k))&&(!berries[k]||!!berries[k].gates===campaign(s))&&(campaign(s)||k!=='converter'))
+  if(v.tab==='Build'){
+    const firstBerry=items.findIndex(k=>berries[k])
+    if(firstBerry!==-1){
+      const berryItems=items.filter(k=>berries[k]).map(k=>({k,locked:!!locked(s,k),rank:berryRank(k)}))
+      berryItems.sort((a,b)=>Number(a.locked)-Number(b.locked)||a.rank-b.rank)
+      const buildings=items.filter(k=>!berries[k])
+      items.splice(0,items.length,...buildings.slice(0,firstBerry),...berryItems.map(b=>b.k),...buildings.slice(firstBerry))
+    }
+  }
   const homeTab=v.tab==='Homes'
   return lesson+items.map(k=>{
     const d=isSeed?crops[k]:builds[k],lock=locked(s,k),err=available(s,k)
