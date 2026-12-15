@@ -548,8 +548,8 @@ const referenceParcels=[
   ...[6000,18000,30000,42000].flatMap((p,i)=>[[24+i*15,0,15,8,p,0],[-15-i*15,0,15,8,p,0]])
 ]
 const parcelsFor=s=>campaign(s)?referenceParcels:parcels
-const referenceNames={home:"Rusty’s House",press:"Biofuel Converter",converter:"Biofuel Converter",inn:"Haiku’s House",shop:"Echo’s Workshop",studio:"Sonnet’s Shop",hall:"Pinion’s House",apiary:"Forbic’s House",museum:"Slate’s Barn",school:"Splunk’s House",compost:"Fertilizer Facility",hive:"Beehive",bee:"Berry Bot",feed:"Feeder Bot",muck:"Waste Bot",soil:"Fertilizer Bot"}
-const referenceResidents={home:"Rusty",inn:"Haiku",shop:"Echo",studio:"Sonnet",hall:"Pinion",apiary:"Forbic",museum:"Slate",school:"Splunk"}
+const referenceNames={home:"Bramble’s Cottage",press:"Biofuel Converter",converter:"Biofuel Converter",inn:"Haiku’s House",shop:"Echo’s Workshop",studio:"Sonnet’s Shop",hall:"Pinion’s House",apiary:"Forbic’s House",museum:"Slate’s Barn",school:"Splunk’s House",compost:"Fertilizer Facility",hive:"Beehive",bee:"Berry Bot",feed:"Feeder Bot",muck:"Waste Bot",soil:"Fertilizer Bot"}
+const referenceResidents={home:"Bramble",inn:"Haiku",shop:"Echo",studio:"Sonnet",hall:"Pinion",apiary:"Forbic",museum:"Slate",school:"Splunk"}
 const nameOf=(s,key)=>campaign(s)&&referenceNames[key]||builds[key]?.name||key
 const list = {}
 function add(id,name,tab,cost,fuel,info,more={}) {
@@ -2232,23 +2232,66 @@ function parityWorker(p,w,t,fallback){
   if(w.role==='pet')return fallback(p,w,t)
   const {r,oval,box,move,line}=p
   const moving=w.px!==w.x||w.py!==w.y,step=moving?Math.round(Math.sin(t*13)*2):0
-  const shell=w.bot?colors[w.kind]||metal[3]:w.kind==='home'?'#c58c51':'#a6b9c6'
-  oval('#273a3688',0,1,8,3)
-  move(0,-Math.abs(step)*.45,()=>{
-    for(let i of [-1,1]){
-      box(metal[1],i*4-2,-4+i*step,5,5,metal[0])
-      r(metal[3],i*4-1,-3+i*step,3)
+  const edge='#292e3a',lamp=w.power===0?'#f18175':'#f6ffdd'
+  const wheels=(span,y)=>{
+    for(const x of [-span,span]){
+      box('#565f66',x-3,y,7,7,edge)
+      r('#b2afa0',x-1,y+2,3,3)
     }
-    box(metal[1],-5,-11,11,8,metal[0]);r(shell,-3,-9,7,4)
-    box(shell,-8,-24,17,15,metal[0]);r('#eee1c1',-6,-22,11,2)
-    r(metal[0],-5,-19,11,6);r(w.power===0?'#f18175':'#e8efd4',-3,-18,2,3);r('#e8efd4',2,-18,2,3)
-    line(metal[1],2,-24,5,-28,1);r(shell,5,-29,3,2)
-    if(w.job?.kind==='water'){
-      box(colors.spray,5,-11,8,7,metal[0]);line(metal[2],11,-8,16,-11,2)
-      if(w.job.work)drop(p,15,-5)
+  }
+  const eyes=(x,y,width)=>{
+    box('#34434a',x,y,width,7,edge)
+    r(lamp,x+2,y+2,2,3);r(lamp,x+width-4,y+2,2,3)
+  }
+  oval('#23352662',0,1,w.kind==='haul'?14:10,3)
+  move(0,-Math.abs(step)*.38,()=>{
+    if(!w.bot&&w.kind==='home'){
+      for(const i of [-1,1]){
+        box('#7b6456',i*4-2,-6+i*step,5,7,edge)
+        r('#e0aa70',i*4-1,-4+i*step,3,2)
+      }
+      box('#bf7755',-9,-17,18,13,edge)
+      line('#795743',-7,-16,5,-7,2)
+      box('#477b69',-5,-14,11,10,edge)
+      r('#eccda4',-3,-11,3,2);r('#f0df9d',2,-8,2,1)
+      box('#976037',6,-11,6,7,edge);r('#f5c574',8,-9,2,1)
+      oval(edge,0,-23,9,7);oval('#eab973',0,-23,8,6)
+      r('#ffe0a0',-5,-27,8,2);eyes(-5,-25,11)
+      box('#637d55',-7,-32,14,5,edge);r('#a2a864',-10,-28,20,2)
+      if(w.job?.kind==='water')line('#a5dfef',8,-11,15,-8,2)
+    }else if(w.kind==='spray'){
+      wheels(6,-6)
+      box('#5fa7ad',-9,-14,18,11,edge)
+      box('#6bd4e9',-8,-24,11,16,edge)
+      r('#d9fbff',-6,-22,2,10);r('#3f788f',-7,-16,9,2)
+      r('#afebee',-5,-26,5,2);eyes(1,-17,10)
+      line(edge,8,-10,15,-14,3);line('#fecc82',9,-10,15,-14,1)
+      if(w.job?.kind==='water'&&w.job.work)drop(p,16,-8)
+    }else if(w.kind==='pick'){
+      wheels(5,-6)
+      box('#b96846',-8,-13,16,11,edge)
+      box('#ffc76c',-7,-22,13,12,edge)
+      r('#ffe8a7',-5,-20,7,2);eyes(-6,-18,11)
+      line(edge,6,-12,13,-19,3);line('#e5aa66',7,-12,13,-18,1)
+      line(edge,13,-18,16,-22,2);line(edge,13,-18,17,-17,2)
+      r('#fff1c0',16,-22,2,2);r('#fff1c0',17,-17,2,2)
+    }else if(w.kind==='haul'){
+      wheels(9,-6)
+      box('#68885d',-13,-10,26,7,edge)
+      box('#b6d17e',4,-17,10,13,edge);eyes(4,-14,10)
+      box('#ad8365',-12,-13,16,7,edge)
+      r('#e7be8e',-10,-12,10,1)
+      if(w.job?.picked)move(-5,-15,()=>{p.c.scale(.68,.68);fruit(p,w.job.item)})
+    }else{
+      const shell=w.bot?colors[w.kind]||metal[3]:'#a6b9c6'
+      wheels(5,-6)
+      box(metal[1],-6,-12,13,8,edge)
+      box(shell,-8,-24,17,15,edge);r('#eee1c1',-6,-22,11,2)
+      eyes(-5,-20,11)
+      line(metal[1],2,-24,5,-28);r(shell,5,-29,3,2)
     }
   },w.face<0)
-  if(w.job?.picked)move(0,-35,()=>{p.c.scale(.72,.72);fruit(p,w.job.item)})
+  if(w.job?.picked&&w.kind!=='haul')move(10,-21,()=>{p.c.scale(.64,.64);fruit(p,w.job.item)})
 }
 
 return {parityVista,parityFringe,parityLand,parityStructure,parityWorker}
@@ -2291,7 +2334,7 @@ function drawIcon(ctx,key,size,art=registry){
   ctx.scale(size/k,size/k)
   if(!d)art.icon(p,key)
   else if(key==='bed'||key==='patch'||d?.plot)art.bed(p,{},0)
-  else if(d.tab==='Bots')art.character(p,{kind:key,bot:true,power:3,face:1},0)
+  else if(d.tab==='Bots')referenceRegistry.character(p,{kind:key,bot:true,power:3,face:1},0)
   else art.structure(p,P,{kind:key,fruit:!!berries[key]},0,{bins:[]})
   ctx.restore()
 }
@@ -2531,16 +2574,23 @@ return {slot,CATCHUP,encode,decode,catchUp,write}
 
 // ui/story.mjs
 const module15=(()=>{
+const {campaign}=module2
+
+function founderName(s){
+ const name=s.workers?.[0]?.name
+ return campaign(s)&&name==='Rusty'?'Bramble':name||(campaign(s)?'Bramble':'Pip')
+}
 function storyPages(s){
+ const name=founderName(s)
  return [
-  {title:'A Place to Stay',open:true,art:'home',need:'Start farming',body:'After years of fixing machinery for other people, Rusty trades his spotless workshop for a worn-out farm. The cottage light still works. The rest can wait until morning.'},
+  {title:'A Place to Stay',open:true,art:'home',need:'Start farming',body:`After years of fixing machinery for other people, ${name} trades his spotless workshop for a worn-out farm. The cottage light still works. The rest can wait until morning.`},
   {title:'A Light of Our Own',open:s.batches>0,art:'press',need:'Make your first batch of biofuel',body:'Three crops tumble into the converter. It flickers, then glows. For the first time, the farm can power something it grew itself.'},
-  {title:'A Hand with the Watering',open:s.records.bots>0,art:'spray',need:'Finish building your first bot',body:'Someone else carries the water today. Rusty sits on the porch long enough to notice what the field sounds like when there’s no rush.'},
-  {title:'Beyond the Fence',open:s.land>1,art:'sun',need:'Buy your first expansion plot',body:'The old fence comes down, revealing good soil on the other side. Rusty leaves a strip of wildflowers where the fence used to stand.'}
+  {title:'A Hand with the Watering',open:s.records.bots>0,art:'spray',need:'Finish building your first bot',body:`Someone else carries the water today. ${name} sits on the porch long enough to notice what the field sounds like when there’s no rush.`},
+  {title:'Beyond the Fence',open:s.land>1,art:'sun',need:'Buy your first expansion plot',body:`The old fence comes down, revealing good soil on the other side. ${name} leaves a strip of wildflowers where the fence used to stand.`}
  ]
 }
 
-return {storyPages}
+return {founderName,storyPages}
 })()
 
 // ui/tutorial.mjs
@@ -2558,7 +2608,7 @@ return {tutorialSteps}
 
 // ui/view.mjs
 const module17=(()=>{
-const {storyPages}=module15
+const {storyPages,founderName}=module15
 const {tutorialSteps}=module16
 const {builds,crops,berries,parcelsFor,maps,badges,priorities,jobs,HZ,canVisit,campaign,routeMaps,seedKeys,nameOf,referenceJobs}=module2
 const {byId,ready,inventory,radius,maxPower,goalRequirements,waterNeed,thirsty,batchFuel,fuelWeight,growTicks,yieldOf,ripe,used,priceCharge,canCapacity}=module3
@@ -2677,7 +2727,7 @@ function refresh(s,v){
   const progress=campaign(s)?' · '+(s.land-1)+'/'+maxLand+' plots':''
   put('quest',button('goals','<span><b>Farm goal</b> · '+goalText+progress+'</span>','Farm goal: '+goalText+progress,'goal-strip')+button(action,(key==='Land'?svg(key,29):art(key,34))+'<span><strong>'+heading+'</strong><small>'+task+'</small></span>'+svg('arrow',16)))
   put('press',`<div class="press-head"><b>${nameOf(s,'press')}</b><small>${pressState(s)}</small></div><div class="bins">${[0,1,2].map(i=>'<i>'+(s.bins[i]?art(s.bins[i],22):'+')+'</i>').join('')}${svg('arrow',16)}${art('fuel',21)}<b>${(campaign(s)||s.map==='steady')&&s.bins.length<3?(s.bins.length?batchFuel(s)+'+':'?'):batchFuel(s)}</b></div>${s.timer?bar((campaign(s)?18*HZ:16)-s.timer,campaign(s)?18*HZ:16):''}${button('sell','Sell 1 '+art('fuel',16)+' for '+(campaign(s)?10:12)+' '+art('parts',16),'Sell one biofuel','',!s.fuel)}`)
-  put('worker',button('crew','<i class="online"></i><b>'+escapeText(s.workers[0].name)+'</b> '+escapeText(describe(s,s.workers[0]))+(s.workers.length>1?' · +'+(s.workers.length-1):''),'Helpers and priorities'))
+  put('worker',button('crew','<i class="online"></i><b>'+escapeText(founderName(s))+'</b> '+escapeText(describe(s,s.workers[0]))+(s.workers.length>1?' · +'+(s.workers.length-1):''),'Helpers and priorities'))
   put('zoom',button('zoomin',svg('plus'),'Zoom in')+button('center',svg('center'),'Fit farm')+button('zoomout',svg('minus'),'Zoom out'))
   put('paused',v.pause?button('pause',svg('play')+' Paused · Resume'):v.focus?button('focus',svg('focus')+(campaign(s)?' ½ crop growth':' ¼ speed')):'')
   put('tabs',['Seeds','Build','Bots','Homes','Garden','Land','Look'].map(k=>button('tab:'+k,svg(k)+'<span>'+(k==='Look'?'Inspect':k)+'</span>','',v.tab===k?'active':'')).join(''))
@@ -2731,7 +2781,7 @@ function petControl(s){
 }
 function workerInfo(s,w){
   if(!w)return ''
-  let detail=row(escapeText(w.name),escapeText(describe(s,w)))
+  let detail=row(escapeText(w===s.workers[0]?founderName(s):w.name),escapeText(describe(s,w)))
   if(['water','all'].includes(w.role))detail+=row('Water can',w.can+' / '+canCapacity(s,w))
   if(w.role==='all'&&campaign(s)&&w===s.workers[0]){
     const order=s.priorityOrder||referenceJobs
@@ -2782,21 +2832,21 @@ function book(s,v,inv){
     const chapters=storyPages(s),index=v.story||0,chapter=chapters[index]
     content='<p>Postcard '+(index+1)+' of '+chapters.length+' · '+chapters.filter(x=>x.open).length+' unlocked</p><h4>'+chapter.title+'</h4>'+
       '<figure class="story-picture">'+(chapter.open?art(chapter.art,104):svg('lock',54))+'</figure>'+
-      '<p>'+(chapter.open?chapter.body:'Locked · '+chapter.need)+'</p><div class="actions">'+
+      '<p>'+escapeText(chapter.open?chapter.body:'Locked · '+chapter.need)+'</p><div class="actions">'+
       (index?button('story-step:'+(index-1),'Previous postcard'):'')+
       (index+1<chapters.length?button('story-step:'+(index+1),'Next postcard','','primary'):'')+button('close','Back to farm')+'</div>'
   }
   if(page==='tutorial'){
     const step=v.tutorial||0,[parts,fuel]=price(s,'spray')
-    const lesson=tutorialSteps(s.workers[0].name,campaign(s)?'Wheat':'Corn',nameOf(s,'press'),parts,fuel)[step]
+    const lesson=tutorialSteps(founderName(s),campaign(s)?'Wheat':'Corn',nameOf(s,'press'),parts,fuel)[step]
     const picture='<figure class="tutorial-pictures" aria-label="Illustrated steps">'+lesson.art.map(([key,label])=>'<div>'+art(key,52)+'<small>'+escapeText(label)+'</small></div>').join('')+'</figure>'
     content='<p>Step '+(step+1)+' of 3</p><h4>'+escapeText(lesson.title)+'</h4>'+picture+'<p>'+escapeText(lesson.body)+'</p><div class="actions">'+
       (step?button('tutorial-step:'+(step-1),'Back'):'')+
       (step<2?button('tutorial-step:'+(step+1),'Next','','primary')+button('close','Skip tutorial'):button('close','Back to the farm','','primary'))+'</div>'
   }
-  if(page==='guide')content=`${button('tutorial','Start tutorial','','primary')}${button('story','Read the story')}<h4>Three colors of sunshine</h4><p>${campaign(s)?'Six crops are planted for you. Use the starting 400 spare parts and 8 biofuel for two bots, or expand the plot and build one bot.':'Select Corn and tap an empty brown bed.'} Drag across beds to plant a row. ${campaign(s)?'Rusty':'Pip'} waters, picks and carries the harvest. Each pick earns parts and counts toward new seeds.</p>
+  if(page==='guide')content=`${button('tutorial','Start tutorial','','primary')}${button('story','Read the story')}<h4>Three colors of sunshine</h4><p>${campaign(s)?'Six crops are planted for you. Use the starting 400 spare parts and 8 biofuel for two bots, or expand the plot and build one bot.':'Select Corn and tap an empty brown bed.'} Drag across beds to plant a row. ${escapeText(founderName(s))} waters, picks and carries the harvest. Each pick earns parts and counts toward new seeds.</p>
   <p>The ${nameOf(s,'press')} takes three different crops. Grow missing colors or trade excess from Storage. A shiny crop is ready. A blue drop needs water. ${campaign(s)?'Water opens each growth stage. '+pressInfo(s)+' Save 140 parts and 4 fuel for a Water Bot.':s.map==='steady'?'In Steady each watering unlocks one stage. Growth stops at the next blue drop. '+pressInfo(s)+' Build Six beds for 16 parts while the corn grows. Save 4 fuel for Water Bot.':'Each crop needs all its water before the growth timer starts.'}</p>
-  <h4>Make a village</h4><p>Choose Bots → Water Bot and tap open grass. ${campaign(s)?'Rusty':'Pip'} will build it. Keep fuel for charges. Place stations near their targets. A Biofuel Bot must cover the Sunpress. Build more wells and stores to shorten trips.</p>
+  <h4>Make a village</h4><p>Choose Bots → Water Bot and tap open grass. ${escapeText(founderName(s))} will build it. Keep fuel for charges. Place stations near their targets. A Biofuel Bot must cover the Sunpress. Build more wells and stores to shorten trips.</p>
   <p>Buy land and welcome residents under Homes. With Seed school, inspect individual beds and set signs to keep replanting. Paid seeds still cost parts. Exempt beds stay manual.</p>
   <h4>Crown melon</h4><p>At 65 produce, plant three melons side by side in a horizontal row. Each unripe middle grows a gold crown on the next tick and yields 10 instead of 5, even if a neighbor is picked first. Keep room in one store for the whole load.</p>
   <h4>Beyond crops</h4><p>Honey lodge unlocks berry bushes and hives. Put them within five tiles of each other for extra fuel. The Fossil hut opens dig sites. Spend three fossils on a pen, supply it with crops and build a composter. Helpers spread rich soil for bigger yields.</p>

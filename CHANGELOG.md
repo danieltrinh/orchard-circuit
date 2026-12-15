@@ -1,5 +1,9 @@
 # Orchard Circuit changelog
 
+## Meet Bramble
+- Meet Bramble, the apron-wearing caretaker. The Water Bot carries a blue tank, the Harvest Bot leads with a claw, and the Hauler has a low, wide cargo bed.
+- Updated on-farm sprites, bot icons, the cottage name, story, and help. Older saves still work; their original caretaker name displays as Bramble without changing the save format or custom names.
+
 ## First-time play
 - Added a visible Help button and a skippable three-step tutorial on sowing, Rusty’s automatic work, and the first Water Bot.
 - Kept simulation, map unlocks, and save format unchanged.
