@@ -181,6 +181,15 @@ nav button.active,nav button.active:hover:not(:disabled){background:#276749;colo
 .home-lesson svg{color:#476a3d}
 .home-preview h3{font-size:21px}
 .home-preview p+p{margin-top:8px}
+
+.fuel-note{color:#6b513b;font-size:12px}
+.fuel-card h3{justify-content:space-between}
+.fuel-card h3 small{font:700 12px system-ui;color:#28694f}
+.fuel-quick button{min-width:68px;min-height:42px}
+.fuel-reserve label{display:block;margin-bottom:4px}
+.fuel-reserve>div{display:flex;gap:6px;align-items:stretch}
+.fuel-reserve input{min-width:0;flex:1;font:inherit;font-size:16px;border:1px solid var(--edge);border-radius:8px;background:#fff8df;padding:6px;color:var(--ink)}
+.fuel-reserve button{white-space:nowrap}
 </style>
 <link rel="icon" href="data:,">
 </head>
@@ -787,8 +796,32 @@ const goalRequirements=s=>[
 return {ground,byId,ready,at,used,isPress,pressTank,storageStock,spaceOf,stores,inventory,waterNeed,growTicks,ripe,thirsty,fuelWeight,batchFuel,yieldOf,sow,recruit,finish,create,newFarm,effect,radius,maxPower,canCapacity,priceCharge,held,reserved,goalRequirements}
 })()
 
-// sim/actions.mjs
+// sim/fuel.mjs
 const module4=(()=>{
+const {campaign}=module2
+const {effect,priceCharge}=module3
+
+const fuelRate=s=>campaign(s)?10:12
+const fuelMinimum=s=>s.workers.reduce((n,w)=>n+(w.bot?1:0),0)*priceCharge(s)
+const fuelFloor=s=>Math.max(s.fuelReserve??0,fuelMinimum(s))
+const saleCapacity=s=>Math.max(0,Math.min(s.fuel-fuelFloor(s),
+ Math.floor((Number.MAX_SAFE_INTEGER-s.parts)/fuelRate(s)),Number.MAX_SAFE_INTEGER-s.records.sold))
+
+function sellFuel(s,amount=1){
+ const max=saleCapacity(s),n=amount==='surplus'?max:amount
+ if(!Number.isSafeInteger(n)||n<1||n>max)return 'Not enough fuel above the protected reserve'
+ const parts=n*fuelRate(s)
+ s.fuel-=n;s.parts+=parts;s.records.sold+=n
+ effect(s,s.objects.find(a=>a.kind==='press'),'+'+parts.toLocaleString('en-US')+' parts')
+ return ''
+}
+
+return {fuelRate,fuelMinimum,fuelFloor,saleCapacity,sellFuel}
+})()
+
+// sim/actions.mjs
+const module5=(()=>{
+const {sellFuel}=module4
 const {builds,crops,berries,parcelsFor,priorities,steadyPlans,fieldPlans,campaign,nameOf,referenceJobs}=module2
 const {ground,at,byId,ready,sow,held,used,reserved,stores,create,recruit,goalRequirements,effect}=module3
 
@@ -914,11 +947,15 @@ function act(s,a) {
     s.parts-=cost[0];s.fuel-=cost[1];s.land++
     return ''
   }
-  if(type==='sell'){
-    if(s.fuel<1)return 'Brew some fuel first'
-    const sale=campaign(s)?10:12
-    s.fuel--;s.parts+=sale;s.records.sold++
-    effect(s,s.objects.find(a=>a.kind==='press'),'+'+sale+' parts')
+  if(type==='sell')return sellFuel(s,a.amount)
+  if(type==='fuel-reserve'){
+    if(!Number.isSafeInteger(a.amount)||a.amount<0)return 'Enter a whole biofuel amount, 0 or more'
+    s.fuelReserve=a.amount
+    return ''
+  }
+  if(type==='fuel-auto'){
+    if(s.fuelReserve==null)return 'Set a fuel reserve first'
+    s.fuelAuto=!s.fuelAuto
     return ''
   }
   if(type==='pet'){
@@ -1006,7 +1043,7 @@ return {harvestNeed,price,locked,available,immovable,preview,upgradeCost,act}
 })()
 
 // sim/tasks.mjs
-const module5=(()=>{
+const module6=(()=>{
 const {builds,crops,berries,campaign,seedKeys,referenceJobs}=module2
 const {byId,ground,used,stores,radius,priceCharge,reserved,ripe,yieldOf,thirsty,isPress,pressTank,spaceOf,storageStock}=module3
 
@@ -1173,10 +1210,11 @@ return {inReach,pollinator,pressState,assign,route}
 })()
 
 // sim/engine.mjs
-const module6=(()=>{
+const module7=(()=>{
+const {saleCapacity,sellFuel}=module4
 const {badges,berries,crops,builds,HZ,campaign,nameOf,parcelsFor}=module2
 const {byId,effect,finish,held,ripe,yieldOf,growTicks,thirsty,batchFuel,sow,maxPower,used,reserved,stores,canCapacity,isPress,pressTank,storageStock,fuelWeight,at,ground,create}=module3
-const {assign,pollinator,route}=module5
+const {assign,pollinator,route}=module6
 
 // Leave room for the largest ripe pick. With a diverse granary, keeping
 // two of every crop can block deliveries, so protect the last one instead.
@@ -1371,6 +1409,7 @@ function tick(s){
   // Specialists get first refusal. Newly arrived residents start next tick.
   const workers=s.workers.slice().sort((a,b)=>Number(b.bot)-Number(a.bot)||Number(a.role==='all')-Number(b.role==='all'))
   for(const w of workers)advanceWorker(s,w)
+  if(s.fuelAuto&&s.time%HZ===0&&saleCapacity(s)>0)sellFuel(s,'surplus')
   if(s.effects.length)s.effects=s.effects.filter(e=>s.time-e.time<9)
   for(const [name,,test] of badges)if(!s.awards.includes(name)&&test(s))s.awards.push(name)
 }
@@ -1383,9 +1422,9 @@ return {tick,advance}
 })()
 
 // sim/snapshot.mjs
-const module7=(()=>{
+const module8=(()=>{
 const {ground,inventory,waterNeed,thirsty,growTicks,ripe,byId}=module3
-const {pressState,pollinator}=module5
+const {pressState,pollinator}=module6
 const {berries,crops,jobs,parcelsFor}=module2
 
 function bounds(s){
@@ -1421,7 +1460,7 @@ return {bounds,describe,snapshot,interpolate}
 })()
 
 // art/paint.mjs
-const module8=(()=>{
+const module9=(()=>{
 // Low-resolution drawing vocabulary. All coordinates refer to art pixels.
 const ink='#47353a'
 const wood='#884931'
@@ -1473,8 +1512,8 @@ return {ink,wood,cream,light,palettes,palette,rand,pen}
 })()
 
 // art/land.mjs
-const module9=(()=>{
-const {rand,cream,ink,wood}=module8
+const module10=(()=>{
+const {rand,cream,ink,wood}=module9
 const TW=32
 const TH=24
 function cloud(p,x,y,n){
@@ -1661,8 +1700,8 @@ return {TW,TH,vista,tree,blossoms,fence,land,fringe}
 })()
 
 // art/produce.mjs
-const module10=(()=>{
-const {cream,ink,wood}=module8
+const module11=(()=>{
+const {cream,ink,wood}=module9
 const greens=['#24573d','#50982e','#acd743']
 function leaves(p,x,y,n=1){
   const {r,line,oval}=p
@@ -1928,10 +1967,10 @@ return {fruitColors,fruit,campaignPlant,bed,drop,icon}
 })()
 
 // art/village.mjs
-const module11=(()=>{
-const {ink,wood,cream,light}=module8
-const {fruit,icon,drop}=module10
-const {tree,fence,blossoms}=module9
+const module12=(()=>{
+const {ink,wood,cream,light}=module9
+const {fruit,icon,drop}=module11
+const {tree,fence,blossoms}=module10
 const {builds,berries}=module2
 const roofs={
   home:['#933438','#d64632','#ff8045'],inn:['#88334d','#cc5370','#ff9388'],
@@ -2184,12 +2223,12 @@ return {structure,character}
 })()
 
 // art/parity.mjs
-const module12=(()=>{
+const module13=(()=>{
 // Independently drawn sprites for the reference-play campaign. This layer only reads render snapshots.
-const {rand}=module8
-const {TW,TH}=module9
+const {rand}=module9
+const {TW,TH}=module10
 const {builds}=module2
-const {fruit}=module10
+const {fruit}=module11
 
 const metal=['#273140','#4c5c72','#71869a','#a3b5c8','#d9dfe3']
 const colors={spray:'#73bbd4',pick:'#f0ce74',haul:'#a4ce7a',feed:'#f2b28a',muck:'#d69eb3',soil:'#b3cf9a',bee:'#e9c583'}
@@ -2462,14 +2501,14 @@ return {parityVista,parityFringe,parityLand,parityStructure,workerPose,parityWor
 })()
 
 // art/render.mjs
-const module13=(()=>{
-const {pen,palette,cream,ink}=module8
-const {TW,TH,vista,fringe,land}=module9
-const {structure,character}=module11
-const {parityVista,parityFringe,parityLand,parityStructure,parityWorker}=module12
-const {fruit,bed,icon}=module10
+const module14=(()=>{
+const {pen,palette,cream,ink}=module9
+const {TW,TH,vista,fringe,land}=module10
+const {structure,character}=module12
+const {parityVista,parityFringe,parityLand,parityStructure,parityWorker}=module13
+const {fruit,bed,icon}=module11
 const {builds,crops,berries,campaign}=module2
-const {interpolate}=module7
+const {interpolate}=module8
 const registry={vista,fringe,land,structure,character,fruit,bed,icon,palette}
 const referenceRegistry={...registry,vista:parityVista,fringe:parityFringe,land:parityLand,bed:(p,o,t)=>bed(p,o,t,true),
   structure:(p,P,o,t,s)=>parityStructure(p,P,o,t,s,structure),
@@ -2668,10 +2707,10 @@ return {registry,referenceRegistry,camera,worldToScreen,tileAt,drawIcon,scene,re
 })()
 
 // ui/save.mjs
-const module14=(()=>{
+const module15=(()=>{
 const {maps,builds,crops,parcelsFor,VERSION,jobs,HZ,priorities,berries,campaign,referenceJobs}=module2
 const {ground,byId,used,ripe,yieldOf,spaceOf,isPress}=module3
-const {advance}=module6
+const {advance}=module7
 const slot=map=>'orchard-circuit.v1.'+map
 const CATCHUP=600
 function encode(farm,stamp,rate){
@@ -2690,6 +2729,8 @@ function decode(raw){
   check(natural(data.stamp)&&[0,.25,1].includes(data.rate)&&known(maps,s.map))
   check([s.time,s.seq,s.parts,s.fuel,s.fossils,s.total,s.batches,s.timer,s.land].every(natural))
   if('priorityOrder' in s)check(campaign(s)&&Array.isArray(s.priorityOrder)&&s.priorityOrder.length===referenceJobs.length&&referenceJobs.every(k=>s.priorityOrder.includes(k)))
+  if('fuelReserve' in s)check(natural(s.fuelReserve))
+  if('fuelAuto' in s)check(typeof s.fuelAuto==='boolean'&&(!s.fuelAuto||natural(s.fuelReserve)))
   if('focusGrowth' in s)check(campaign(s)&&typeof s.focusGrowth==='boolean')
   if(s.map==='glen')check(natural(s.spores))
   check(s.land>=1&&s.land<=parcelsFor(s).length&&Array.isArray(s.bins)&&s.bins.length<=3&&s.bins.every(k=>produce(s,k))&&new Set(s.bins).size===s.bins.length)
@@ -2788,7 +2829,7 @@ return {slot,CATCHUP,encode,decode,catchUp,write}
 })()
 
 // ui/story.mjs
-const module15=(()=>{
+const module16=(()=>{
 const {campaign}=module2
 
 function founderName(s){
@@ -2809,15 +2850,15 @@ return {founderName,storyPages}
 })()
 
 // ui/tutorial.mjs
-const module16=(()=>{
+const module17=(()=>{
 const {builds,campaign,nameOf,parcelsFor,referenceResidents}=module2
 const {ready}=module3
-const {locked,price}=module4
-const {founderName}=module15
+const {locked,price}=module5
+const {founderName}=module16
 
 function tutorialSteps(worker,seed,converter,parts,fuel){
  return [
-  {title:'Plant a row',art:[['seed-packet',seed+' seeds'],['bed','Empty bed'],['sprout','Growing crop']],body:'Choose '+seed+' in Seeds and tap an empty brown square. Drag across empty squares to sow a row.'},
+  {title:'Plant a row',art:[['seed-packet',seed+' seeds'],['bed','Empty bed'],['sprout','Growing crop']],body:'Choose '+seed+' in Seeds and tap an empty brown square. Drag across empty squares to sow a row. Tap a locked seed to see which harvests unlock it.'},
   {title:'Let '+worker+' work',art:[['caretaker',worker],['well','Fetch water'],['parts','Earn parts']],body:worker+' fetches water and harvests ripe crops on their own. When a crop is spent, replant the empty square yourself. Open the worker card for job priorities.'},
   {title:'Turn crops into automation',art:[['press',converter],['fuel','Biofuel'],['spray','Water Bot']],body:'Stock three different crops for the '+converter+'. Keep fuel for charging. Under Bots, choose Water Bot ('+parts+' Spare Parts and '+fuel+' Biofuel), then tap grass near the beds. Your worker builds it.'}
  ]
@@ -2837,6 +2878,7 @@ function homeBenefit(s,key){
  const main=campaign(s),[label,detail]=homeRoles[key],resident=main?referenceResidents[key]:builds[key].who
  return {label,resident,body:resident+' moves in when construction finishes. '+(main?detail:builds[key].info)}
 }
+const categoryLessons={Seeds:'plant',Build:'build',Bots:'automate',Homes:'homes',Garden:'garden',Land:'land',Look:'inspect'}
 function tutorialDeck(s){
  const main=campaign(s),converter=nameOf(s,'press'),[parts,fuel]=price(s,'spray')
  const intro=tutorialSteps(founderName(s),main?'Wheat':'Corn',converter,parts,fuel)
@@ -2845,9 +2887,21 @@ function tutorialDeck(s){
   {id:'homes',title:'Why build a home?',open:true,starter:true,
    art:[['inn','A second farmhand'],['shop','Upgrade your bots'],['school','Replant automatically']],
    body:main?'Homes recruit workers and unlock abilities. Start with Haiku if you want another pair of hands to water, harvest and build. Buy Echo’s Workshop if bot upgrades matter more. Tap any home to see its benefit and price before you place it.':'Homes recruit workers and unlock abilities. Tansy at the Tea house is a second farmhand. The Gear loft unlocks upgrades. Tap a home to see its benefit and price before you place it.'},
+  {id:'build',title:'What should I build?',open:true,starter:true,
+   art:[[main?'square':'patch','More growing space'],['well','Shorter water runs'],['depot','More storage']],
+   body:'Build a patch if you’re short on planting space, a well if helpers walk too far for water, or storage if harvests have nowhere to go. Tap a building to see its cost, then tap open grass to place it.'},
+  {id:'garden',title:'Make the farm yours',open:true,starter:true,
+   art:[['studio',nameOf(s,'studio')],['flower','Color the paths'],['seat','Add a bench']],
+   body:'Garden is for making the farm look the way you want. Build '+nameOf(s,'studio')+' to unlock decorations. These are optional; prioritize crops and automation first if you’re saving up.'},
+  {id:'land',title:'When should I buy land?',open:true,starter:true,
+   art:[['sun','Open a parcel'],['bed','Plan future fields'],['parts','Save for the price']],
+   body:main?'Buy land when you need more room for crops, stations or homes. The Land tab shows the next price. Owning all '+(parcelsFor(s).length-1)+' expansions unlocks the next farm.':'Buy land when you run short on grass. The Land tab shows the next parcel’s size and price.'},
+  {id:'inspect',title:'See what needs attention',open:true,starter:true,
+   art:[['bed','Crop progress'],['spray','Bot range'],['store','Stored crops']],
+   body:'Choose Inspect, then tap a tile to see what’s there. Beds show crop progress and thirst; bot stations show their coverage. Open Helpers for priorities or Storage to check supplies.'},
   {id:'fuel-trade',title:'Put biofuel to work',open:s.batches>0,need:'Make your first batch of biofuel',
    art:[['press',converter],['fuel','Fuel for charges'],['parts','Sell the surplus']],
-   body:'Tap the storage counter to sell extra biofuel for Spare Parts. Leave some fuel in reserve so bots can recharge when they run out.'},
+   body:'Tap the Biofuel counter to sell 1, 10, 100, or all fuel above your reserve. Set a reserve and switch on the Market Bot to sell surplus automatically.'},
   {id:'bot-crew',title:'Give each bot a job',open:s.records.bots>0,need:'Finish building your first bot',
    art:[['spray','Waters plants'],['pick','Picks ripe crops'],['haul','Supplies the converter']],
    body:'Open the crew panel to see each bot’s job. Inspect its station to see its range on the map. Put the station near the beds or machines it serves; a nearby well saves watering trips.'},
@@ -2876,19 +2930,20 @@ function unreadTutorials(s,seen,deck=tutorialDeck(s)){
  return deck.filter(x=>x.open&&!x.starter&&!(Array.isArray(keys)&&keys.includes(x.id)))
 }
 
-return {tutorialSteps,homeBenefit,tutorialDeck,unreadTutorials}
+return {tutorialSteps,homeBenefit,categoryLessons,tutorialDeck,unreadTutorials}
 })()
 
 // ui/view.mjs
-const module17=(()=>{
-const {storyPages,founderName}=module15
-const {homeBenefit,tutorialDeck,unreadTutorials}=module16
+const module18=(()=>{
+const {fuelFloor,fuelMinimum,fuelRate,saleCapacity}=module4
+const {storyPages,founderName}=module16
+const {categoryLessons,homeBenefit,tutorialDeck,unreadTutorials}=module17
 const {builds,crops,berries,parcelsFor,maps,badges,priorities,jobs,HZ,canVisit,campaign,routeMaps,seedKeys,nameOf,referenceJobs}=module2
 const {byId,ready,inventory,radius,maxPower,goalRequirements,waterNeed,thirsty,batchFuel,fuelWeight,growTicks,yieldOf,ripe,used,priceCharge,canCapacity}=module3
-const {available,price,harvestNeed,locked,upgradeCost,immovable}=module4
-const {describe}=module7
-const {pollinator,pressState}=module5
-const {drawIcon}=module13
+const {available,price,harvestNeed,locked,upgradeCost,immovable}=module5
+const {describe}=module8
+const {pollinator,pressState}=module6
+const {drawIcon}=module14
 
 const el=id=>document.getElementById(id)
 const escapeText=str=>String(str).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
@@ -2968,11 +3023,14 @@ const seedInfo=(s,k,o)=>{
   return `${label} · ${waterNeed(s,k,o)} water · ${growTicks(o||{crop:k},s)/HZ}s growth · ${o?yieldOf(o):d.yield} × ${d.value} parts${d.again?' · '+(d.again+1)+' harvests':''}${(campaign(s)||s.map==='steady')?' · +'+fuelWeight(k)+' fuel':''}`
 }
 function catalog(s,v){
-  if(v.tab==='Look')return `<div class="actions">${button('crew',svg('Bots')+' Helpers')}${button('inventory',art('store')+' Storage')}${button('goals',art('sun')+' Goals')}${button('guide','Field guide')}</div>`
-  if(v.tab==='Land')return `<div class="actions">${nextParcel(s)}${button('maps',svg('Land')+' Other farms')}</div>`
+  const prompts={Seeds:'How do seeds work?',Build:'What should I build?',Bots:'How do bots help?',Homes:'Why build homes?',Garden:'What’s Garden for?',Land:'When should I expand?',Look:'How do I inspect?'}
+  const prompt=prompts[v.tab]
+  const lesson=prompt?button('tutorial-step:'+categoryLessons[v.tab],svg(v.tab)+'<span><strong>'+prompt+'</strong><small>Read the lesson</small></span>',prompt,'card home-lesson'):''
+  if(v.tab==='Look')return lesson+ `<div class="actions">${button('crew',svg('Bots')+' Helpers')}${button('inventory',art('store')+' Storage')}${button('goals',art('sun')+' Goals')}${button('guide','Field guide')}</div>`
+  if(v.tab==='Land')return lesson+`<div class="actions">${nextParcel(s)}${button('maps',svg('Land')+' Other farms')}</div>`
   const isSeed=v.tab==='Seeds',items=isSeed?seedKeys(s).sort((a,b)=>crops[a].need-crops[b].need):keys(builds).filter(k=>builds[k].tab===v.tab&&(!campaign(s)||!['patch','bed','tower'].includes(k))&&(!berries[k]||!!berries[k].gates===campaign(s))&&(campaign(s)||k!=='converter'))
   const homeTab=v.tab==='Homes'
-  return (homeTab?button('tutorial-step:homes',svg('Homes')+'<span><strong>Why build homes?</strong><small>Read the lesson</small></span>','Why build homes?','card home-lesson'):'')+items.map(k=>{
+  return lesson+items.map(k=>{
     const d=isSeed?crops[k]:builds[k],lock=locked(s,k),err=available(s,k)
     const benefit=homeTab?homeBenefit(s,k):null,info=isSeed?seedInfo(s,k):benefit?.body||d.info
     const need=harvestNeed(s,k)
@@ -2989,9 +3047,9 @@ function refresh(s,v){
   const inv=inventory(s),[heading,task,action,key]=quest(s)
   const resourceHelp={parts:'Earn these by harvesting. Spend them on seeds, bots, buildings, and land.',fuel:'Powers bots. The converter makes it from crops; sell spare fuel for parts.',store:'Harvested crops available to the converter and other facilities.',fossil:'Recovered from dig sites and used for animal-related buildings.'}
   put('wallet',[
-    ['parts',s.parts,campaign(s)?'Spare Parts':'Parts','inventory'],['fuel',s.fuel,campaign(s)?'Biofuel':'Fuel','inventory'],['store',inv.space==null?inv.count:inv.count+'/'+inv.space,'Stored','inventory'],
+    ['parts',s.parts,campaign(s)?'Spare Parts':'Parts','inventory'],['fuel',s.fuel,campaign(s)?'Biofuel':'Fuel','fuel'],['store',inv.space==null?inv.count:inv.count+'/'+inv.space,'Stored','inventory'],
     ...(s.fossils?[['fossil',s.fossils,'Fossils','inventory']]:[])
-  ].map(([k,n,text,target])=>button(target,art(k,26)+'<span><small>'+text+'</small>'+n+'</span>',text+' · Open storage','',false,text+' — '+resourceHelp[k])).join(''))
+  ].map(([k,n,text,target])=>button(target,art(k,26)+'<span><small>'+text+'</small>'+n+'</span>',text+(target==='fuel'?' · Open market':' · Open storage'),'',false,text+' — '+resourceHelp[k])).join(''))
   put('pace',button('maps',campaign(s)?'Farms ▾':s.map==='steady'?'Steady ▾':'Quick / Steady ▾','Choose a farm'))
   const unread=unreadTutorials(s,v.tutorialSeen).length
   put('tools',button('sound',svg(v.sound?'sound':'mute'),v.sound?'Mute':'Enable sound','audio')+
@@ -3002,7 +3060,7 @@ function refresh(s,v){
   const goalText=campaign(s)?'Expand to unlock farms':'Build an automated farm'
   const progress=campaign(s)?' · '+(s.land-1)+'/'+maxLand+' plots':''
   put('quest',button('goals','<span><b>Farm goal</b> · '+goalText+progress+'</span>','Farm goal: '+goalText+progress,'goal-strip')+button(action,(key==='Land'?svg(key,29):art(key,34))+'<span><strong>'+heading+'</strong><small>'+task+'</small></span>'+svg('arrow',16)))
-  put('press',`<div class="press-head"><b>${nameOf(s,'press')}</b><small>${pressState(s)}</small></div><div class="bins">${[0,1,2].map(i=>'<i>'+(s.bins[i]?art(s.bins[i],22):'+')+'</i>').join('')}${svg('arrow',16)}${art('fuel',21)}<b>${(campaign(s)||s.map==='steady')&&s.bins.length<3?(s.bins.length?batchFuel(s)+'+':'?'):batchFuel(s)}</b></div>${s.timer?bar((campaign(s)?18*HZ:16)-s.timer,campaign(s)?18*HZ:16):''}${button('sell','Sell 1 '+art('fuel',16)+' for '+(campaign(s)?10:12)+' '+art('parts',16),'Sell one biofuel','',!s.fuel)}`)
+  put('press',`<div class="press-head"><b>${nameOf(s,'press')}</b><small>${pressState(s)}</small></div><div class="bins">${[0,1,2].map(i=>'<i>'+(s.bins[i]?art(s.bins[i],22):'+')+'</i>').join('')}${svg('arrow',16)}${art('fuel',21)}<b>${(campaign(s)||s.map==='steady')&&s.bins.length<3?(s.bins.length?batchFuel(s)+'+':'?'):batchFuel(s)}</b></div>${s.timer?bar((campaign(s)?18*HZ:16)-s.timer,campaign(s)?18*HZ:16):''}${button('fuel','Manage biofuel','Manage biofuel')}`)
   put('worker',button('crew','<i class="online"></i><b>'+escapeText(founderName(s))+'</b> '+escapeText(describe(s,s.workers[0]))+(s.workers.length>1?' · +'+(s.workers.length-1):''),'Helpers and priorities'))
   put('zoom',button('zoomin',svg('plus'),'Zoom in')+button('center',svg('center'),'Fit farm')+button('zoomout',svg('minus'),'Zoom out')+button('rotate',svg('rotate',16)+'<span>90°</span>','Rotate farm left 90°','turn-view'))
   put('paused',v.pause?button('pause',svg('play')+' Paused · Resume'):v.focus?button('focus',svg('focus')+(campaign(s)?' ½ crop growth':' ¼ speed')):'')
@@ -3011,7 +3069,7 @@ function refresh(s,v){
   const hint=v.move?'Choose new ground for this building':v.key?(crops[v.key]?(v.key==='melon'?'Plant 3 in a horizontal row · middle grows giant (+5)':seedInfo(s,v.key)):builds[v.key].info):'Select a tile to inspect · Drag open grass to pan'
   put('hint',`<span>${escapeText(hint)}</span>`)
   put('detail',v.selected?detail(s,v):'')
-  if(v.book)put('book',book(s,v,inv))
+  if(v.book&&!(v.book==='fuel'&&document.activeElement?.id==='fuel-reserve-input'))put('book',book(s,v,inv))
 }
 function detail(s,v){
   const o=byId(s,v.selected)
@@ -3073,7 +3131,7 @@ function workerInfo(s,w){
 const pressInfo=s=>(campaign(s)||s.map==='steady')?'Three distinct crops combine their fuel values. Storage lists each contribution.':builds.press.info
 function book(s,v,inv){
   const page=v.book
-  const title={seed:'Seed requirements',menu:'Orchard Circuit',inventory:'Farm stores',crew:'Farmhands',goals:'Farm milestones',maps:'Choose a farm',guide:'Help and field guide',tutorial:'Farm tutorial','home-preview':'Before you build',story:'Postcards from Open Range',restore:'Import farm'}[page]
+  const title={seed:'Seed requirements',menu:'Orchard Circuit',inventory:'Farm stores',fuel:'Biofuel market',crew:'Farmhands',goals:'Farm milestones',maps:'Choose a farm',guide:'Help and field guide',tutorial:'Farm tutorial','home-preview':'Before you build',story:'Postcards from Open Range',restore:'Import farm'}[page]
   let content=''
   if(page==='menu'){
     content=row(escapeText(s.name),button('rename','Rename'))+'<p>'+maps[s.map].name+' · '+Math.floor(s.time/HZ/60)+' min farm time</p><div class="actions">'+
@@ -3082,10 +3140,26 @@ function book(s,v,inv){
   if(page==='restore')content='<p>Replace '+maps[v.pending.farm.map].name+' with the imported farm at '+v.pending.farm.total+' produce? The existing save will be backed up locally.</p><div class="actions">'+button('restore','Import and switch','','primary')+button('menu','Cancel')+'</div>'
   if(page==='inventory'){
     content=(inv.space==null?row('Shared crop stock',inv.count):row('Stored',inv.count+' / '+inv.space)+bar(inv.count,inv.space))+'<p>'+pressInfo(s)+' Keep some for bots. Trade spare produce if stores fill up.</p>'+
-      '<div class="actions">'+button('sell','Sell 1 '+art('fuel')+' for '+(campaign(s)?10:12)+' '+art('parts'),'','primary',!s.fuel)+'</div>'+
+      '<div class="actions">'+button('fuel','Manage biofuel','','primary')+'</div>'+
       [...seedKeys(s),...(s.map==='autumn'?['porcini']:[]),...(campaign(s)?keys(berries).filter(k=>berries[k].gates&&(inv.bins[k]||s.counts[k])):[])].map(k=>row(art(k,26)+(crops[k]||berries[k]).name+((campaign(s)||s.map==='steady')?' (+'+fuelWeight(k)+' fuel)':'')+' × '+(inv.bins[k]||0),(!campaign(s)?button('trade:'+k,'Sell 1 · +2 '+art('parts',15),'','',!inv.bins[k]):''))).join('')+
       row('Fossils',s.fossils)+row('Lifetime produce',s.total)+
       (ready(s,'hall')?chip('market','Sell surplus · '+(s.market?'on':'off'),s.market)+'<p>Near capacity, Quill trades extras for 1 part each. Quill keeps two per kind when possible and always leaves one free.</p>':'<p>Build the Almanac to automate surplus sales.</p>')
+  }
+  if(page==='fuel'){
+    const n=saleCapacity(s),rate=fuelRate(s),min=fuelMinimum(s),floor=fuelFloor(s),want=s.fuelReserve??0
+    const fmt=x=>x.toLocaleString('en-US')
+    content=row('Biofuel on hand',fmt(s.fuel))+row('Minimum for one recharge per bot',fmt(min))+
+      row('Protected from sales',fmt(floor))+'<p class="fuel-note">This covers one full round of recharges, not future purchases or ongoing use. Keep extra for buildings and expansion.</p>'+
+      '<section class="fuel-card"><h3>Sell biofuel</h3><p>'+fmt(n)+' available to sell · 1 Biofuel = '+rate+' Spare Parts</p><div class="actions fuel-quick">'+
+      [1,10,100].map(k=>button('sell:'+k,'Sell '+k,'','',n<k)).join('')+'</div>'+
+      button('sell:surplus','Sell surplus ('+fmt(n)+')'+(n?' · +'+fmt(n*rate)+' parts':''),'','primary',!n)+'</section>'+
+      '<section class="fuel-card"><h3>Market Bot <small>'+(s.fuelAuto?'On':'Off')+'</small></h3><p>Optional: automatically sells only fuel above your reserve while the farm runs. It also respects the recharge minimum.</p>'+
+      '<form class="fuel-reserve" data-fuel-reserve><label for="fuel-reserve-input">Keep at least</label><div>'+
+      '<input id="fuel-reserve-input" name="reserve" type="number" inputmode="numeric" min="0" max="'+Number.MAX_SAFE_INTEGER+'" step="1" required value="'+want+'">'+
+      '<button type="submit">Save reserve</button></div></form><div class="actions">'+
+      button('fuel-suggest','Use '+fmt(Math.max(100,min*3)))+
+      button('fuel-auto',s.fuelAuto?'Turn off Market Bot':'Turn on Market Bot','','',s.fuelReserve==null)+'</div>'+
+      (s.fuelReserve==null?'<p class="fuel-note">Save a reserve first to turn it on.</p>':'')+'</section>'
   }
   if(page==='crew')content='<p>Bots spend '+priceCharge(s)+' fuel per charge. A priority changes the next task. Inspect a station to see its range.</p>'+(campaign(s)?'':petControl(s))+s.workers.map(w=>'<section>'+workerInfo(s,w)+'</section>').join('')
   if(page==='goals'){
@@ -3125,7 +3199,7 @@ function book(s,v,inv){
     const deck=tutorialDeck(s),open=deck.filter(x=>x.open),index=Math.max(0,open.findIndex(x=>x.id===v.tutorial)),lesson=open[index]
     const unread=unreadTutorials(s,v.tutorialSeen,deck),next=open[index+1],previous=open[index-1]
     const picture='<figure class="tutorial-pictures" aria-label="Illustrated steps">'+lesson.art.map(([key,label])=>'<div>'+art(key,66)+'<small>'+escapeText(label)+'</small></div>').join('')+'</figure>'
-    const pending=deck.filter(x=>!x.open)
+    const pending=deck.filter(x=>!x.open),tab=Object.keys(categoryLessons).find(k=>categoryLessons[k]===lesson.id)
     content='<article class="tutorial-card" aria-labelledby="lesson-title"><div class="tutorial-meta">'+
       '<span>Card '+(index+1)+' of '+open.length+' · '+(lesson.starter?'First steps':'Farm skills')+'</span>'+
       (v.tutorialFresh===lesson.id?'<b class="tutorial-card-new">New lesson</b>':'')+'</div>'+
@@ -3136,7 +3210,7 @@ function book(s,v,inv){
       '<div class="actions tutorial-links">'+
       (unread.length?button('tutorial-step:'+unread[0].id,'New lessons ('+unread.length+')'):'')+
       (index?button('tutorial-step:plant','First card'):'')+
-      (lesson.id==='homes'?button('browse-homes','Browse homes'):'')+button('guide','Field guide')+button('story','Read the story')+
+      (tab?button('browse-tab:'+tab,'Browse '+(tab==='Look'?'Inspect':tab.toLowerCase())):'')+button('guide','Field guide')+button('story','Read the story')+
       button('close',lesson.id==='automate'?'Back to the farm':'Back to farm')+'</div>'+
       (pending.length?'<details class="tutorial-locked"><summary>'+pending.length+' lessons unlock as you grow</summary><ul>'+pending.map(x=>'<li>'+escapeText(x.title)+' <small>'+escapeText(x.need)+'</small></li>').join('')+'</ul></details>':'')
   }
@@ -3155,8 +3229,8 @@ return {el,escapeText,put,quest,seedInfo,refresh}
 })()
 
 // ui/input.mjs
-const module18=(()=>{
-const {tileAt}=module13
+const module19=(()=>{
+const {tileAt}=module14
 function bindField(canvas,view,getCamera,tap,canPaint,hover=()=>{},leave=()=>{}){
   const fingers=new Map()
   let start=null,drag='',gap=0,last
@@ -3236,7 +3310,7 @@ return {bindField}
 })()
 
 // ui/sound.mjs
-const module19=(()=>{
+const module20=(()=>{
 // Original synthesized cues. No samples, network requests, or simulation state.
 const score={
  on:[[523,0,.15,.028]],
@@ -3294,18 +3368,19 @@ return {orderSound,farmSound,silenceSound,enableSound,chime}
 })()
 
 // ui/main.mjs
-const module20=(()=>{
+const module21=(()=>{
+const {fuelMinimum,fuelRate,saleCapacity}=module4
 const {builds,crops,HZ,canVisit,campaign,routeMaps,parcelsFor,nameOf}=module2
 const {newFarm,at,byId,radius,ground}=module3
-const {act,available,preview}=module4
-const {advance}=module6
-const {snapshot}=module7
-const {renderer,camera,drawIcon,worldToScreen}=module13
-const {encode,decode,write,slot,catchUp}=module14
-const {refresh,el,put,seedInfo}=module17
-const {bindField}=module18
-const {tutorialDeck,unreadTutorials}=module16
-const {chime,enableSound,silenceSound,orderSound,farmSound}=module19
+const {act,available,preview}=module5
+const {advance}=module7
+const {snapshot}=module8
+const {renderer,camera,drawIcon,worldToScreen}=module14
+const {encode,decode,write,slot,catchUp}=module15
+const {refresh,el,put,seedInfo}=module18
+const {bindField}=module19
+const {categoryLessons,tutorialDeck,unreadTutorials}=module17
+const {chime,enableSound,silenceSound,orderSound,farmSound}=module20
 
 const canvas=el('world'),dialog=el('book')
 const view={tab:'Seeds',key:'corn',selected:null,move:null,hover:null,theme:'noon',
@@ -3498,7 +3573,7 @@ function handle(action){
       }else choose(k)
       break
     case 'place-home':if(builds[k]?.tab==='Homes')choose(k);break
-    case 'browse-homes':clear();view.tab='Homes';openBook('');el('tray').scrollLeft=0;break
+    case 'browse-tab':if(Object.hasOwn(categoryLessons,k)){clear();view.tab=k;openBook('');el('tray').scrollLeft=0}break
     case 'tab':clear();view.tab=k;el('tray').scrollLeft=0;break
     case 'land':clear();view.tab='Land';break
     case 'clear':clear();break
@@ -3507,7 +3582,7 @@ function handle(action){
     case 'story-step':view.story=Math.max(0,Math.min(3,Number(k)||0));openBook('story');break
     case 'tutorial':openTutorial();break
     case 'tutorial-step':openTutorial(k);break
-    case 'menu':case 'inventory':case 'goals':case 'guide':case 'crew':case 'maps':
+    case 'menu':case 'inventory':case 'fuel':case 'goals':case 'guide':case 'crew':case 'maps':
       view.pending=null;openBook(type);break
     case 'map':
       if(canVisit(k,view.unlocked)&&save()&&load(k)){save();openBook('')}
@@ -3532,7 +3607,15 @@ function handle(action){
     case 'forage':case 'tune':case 'sign':command({type,id:view.selected,key:k});break
     case 'reorder':{command({type,id:Number(k),key:extra,step:Number(dir)});break}
     case 'upgrade':case 'priority':command({type,id:Number(k),key:extra});break
-    case 'pet':case 'market':case 'sell':case 'trade':command({type,key:k});break
+    case 'sell':{
+      const amount=k==='surplus'?saleCapacity(farm):Number(k||1)
+      if(command({type,amount})){save();toast('Sold '+amount.toLocaleString()+' biofuel for '+(amount*fuelRate(farm)).toLocaleString()+' parts')}
+      break
+    }
+    case 'fuel-suggest':case 'fuel-auto':
+      if(command(type==='fuel-suggest'?{type:'fuel-reserve',amount:Math.max(100,fuelMinimum(farm)*3)}:{type}))save()
+      break
+    case 'pet':case 'market':case 'trade':command({type,key:k});break
   }
   update()
 }
@@ -3543,6 +3626,12 @@ document.addEventListener('click',e=>{
     const r=dialog.getBoundingClientRect()
     if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)handle('close')
   }
+})
+dialog.addEventListener('submit',e=>{
+  if(!e.target.matches('[data-fuel-reserve]'))return
+  e.preventDefault()
+  const input=el('fuel-reserve-input')
+  if(command({type:'fuel-reserve',amount:input.valueAsNumber})){input.blur();save();toast('Fuel reserve saved');update()}
 })
 const itemTip=el('item-tooltip')
 let tipOwner

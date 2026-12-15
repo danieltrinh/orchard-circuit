@@ -1,5 +1,9 @@
 # Orchard Circuit changelog
 
+## Category lessons and the biofuel market
+- Every farm tab now opens with a short illustrated lesson explaining the tools and when they help.
+- Tap Biofuel to sell 1, 10, 100 or all surplus. Set an optional reserve and enable the Market Bot to sell surplus automatically. Both kinds of sale hold back at least one recharge per existing bot.
+
 ## Know what a home does before buying
 - Homes show their main benefit on the build card. Open a preview to see the resident, what they do, the price and whether you can afford it before you choose a spot.
 - The illustrated Homes lesson is available from the start, directly from the Homes tab or the tutorial deck.
