@@ -1,5 +1,9 @@
 # Orchard Circuit changelog
 
+## A farm worth looking at
+- Bramble’s cottage has a terracotta roof, a lit window, and a small flower box. The well has a crossbar and bucket; the biofuel converter has a distinct brass base.
+- Wheat, radishes, and cabbage look different even before harvest. Quieter meadow texture and shaded plot edges improve contrast without changing where you can build.
+
 ## See the crew at work
 - Bramble strides with a watering can, Water Bots roll and spray, Harvest Bots reach with opening claws, and Biofuel Bots carry crops in their cargo beds.
 - Illustrated help and the first postcard now show the same caretaker sprite as the farm. No change to job timing or saves.

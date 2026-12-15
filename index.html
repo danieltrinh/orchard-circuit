@@ -1762,7 +1762,33 @@ function fruit(p,key,x=0,y=0){
     }
   })
 }
-function bed(p,o,t){
+function campaignPlant(p,key,f,bob=0){
+  const {r,line,oval}=p
+  if(key==='wheat'){
+    for(let j=-1;j<=1;j++){
+      const x=j*4+bob,tip=-4-Math.round(f*13)-Math.abs(j)
+      line('#557541',j*2,4,x,tip)
+      if(f>.25)for(let i=0;i<3;i++)r(f>.48?'#f1c35c':'#c2d775',x-1+i%2,tip+i*2,3,2)
+    }
+  }else if(key==='radish'){
+    if(f>.25){
+      const w=2+Math.round(f*4)
+      oval('#762e47',0,2,w+1,3);oval('#db5174',0,1,w,2);r('#f8bbad',-2,0,3)
+    }
+    for(const j of [-1,1]){
+      line('#315c3a',0,1,j*4,-4-f*5,2)
+      oval('#77a950',j*4,-5-Math.round(f*4),3,2)
+    }
+  }else if(key==='cabbage'){
+    const w=3+Math.round(f*9)
+    oval('#30614a',0,2,w,4)
+    oval('#85b964',-2,0,Math.max(2,w-1),3)
+    oval('#64a476',3,0,Math.max(2,w-3),3)
+    if(f>.25)oval('#c9db85',0,-2,Math.max(2,w-4),3)
+  }else return false
+  return true
+}
+function bed(p,o,t,campaignView=false){
   const {r,box,oval,move,line,star}=p
   box('#86462e',-16,-11,32,23,'#703c29')
   box(o.rich?'#854534':'#ba6739',-15,-11,30,21,'#e89850')
@@ -1778,7 +1804,9 @@ function bed(p,o,t){
     const f=o.progress
     const bob=Math.round(Math.sin(t*3+o.id)*.7)
     oval('#622e2777',0,4,10,3)
-    if(f<.67){
+    if(f<.67&&campaignView&&campaignPlant(p,o.crop,f,bob)){
+      // Show the real plant habit before the produce icon appears.
+    }else if(f<.67){
       line(greens[0],0,4,0,-2-f*12,2)
       leaves(p,bob,1-f*10,f<.25?.6:1)
       if(f>.23)leaves(p,0,4,.8)
@@ -1851,7 +1879,7 @@ function icon(p,k,x=0,y=0){
   })
 }
 
-return {fruitColors,fruit,bed,drop,icon}
+return {fruitColors,fruit,campaignPlant,bed,drop,icon}
 })()
 
 // art/village.mjs
@@ -2128,18 +2156,27 @@ function pad(p,width=30,depth=8){
   oval(metal[2],0,-5,width-5,depth-2)
   oval(metal[3],0,-6,width-7,depth-3)
 }
-function parityVista(p,P,W,H,h,t){
-  const {r}=p
-  r(P.shade,0,0,W,H)
+function parityVista(p,P,W,H){
+  p.r(P.shade,0,0,W,H)
+}
+function parityFringe(p,P,s,W,H,v){
+  const {r,oval,line}=p
   const rng=rand(47)
-  for(let i=0;i<W*H/155;i++){
-    const x=rng()*W,y=rng()*H
-    r(i%3?P.low:P.grass,x,y,i%4+1,1)
+  for(let i=0;i<W*H/1100;i++){
+    const x=rng()*W-v.x,y=rng()*H-v.y,wide=10+Math.round(rng()*29)
+    oval(P.low+'4d',x,y,wide,3)
+    if(i%3===0){
+      line(P.hi+'77',x,y,x-3,y-4);line(P.hi+'69',x+3,y,x+5,y-3)
+    }
+    if(i%11===0){
+      oval('#263f3655',x,y+2,9,3);oval(P.low,x-2,y-1,7,4)
+      r(P.hi,x-4,y-3,3,1)
+    }
   }
 }
-function parityFringe(){}
 function parityLand(p,P,s){
   const {r,oval,box}=p
+  const tileKeys=new Map(s.tiles.map(tile=>[tile.x+','+tile.y,tile.type]))
   for(const tile of s.tiles){
     const x=tile.x*TW,y=tile.y*TH,rng=rand(109+tile.x*4819+tile.y*3083)
     if(tile.type==='water'){
@@ -2148,7 +2185,15 @@ function parityLand(p,P,s){
       continue
     }
     r(tile.type==='wild'?'#8d9aad':P.grass,x,y,TW,TH)
-    for(let i=0;i<23;i++)r(tile.type==='wild'?(i%3?'#7e8b9f':'#b6bec2'):(i%3===1?P.hi:P.low),x+rng()*(TW-3),y+rng()*(TH-2),i%3+1)
+    for(let i=0;i<13;i++)r(tile.type==='wild'?(i%3?'#7e8b9f':'#b6bec2'):(i%3===1?P.hi:P.low),x+rng()*(TW-3),y+rng()*(TH-2),i%3+1)
+    if(tile.type==='grass'){
+      const hasLand=(tx,ty)=>{const kind=tileKeys.get(tx+','+ty);return kind&&kind!=='wild'}
+      if(!hasLand(tile.x,tile.y-1))r(P.hi+'aa',x,y,TW,2)
+      if(!hasLand(tile.x,tile.y+1)){
+        r('#33482f66',x,y+TH-3,TW,3)
+        for(let i=2;i<TW;i+=6)r(P.low,x+i,y+TH-4,3,2)
+      }
+    }
     if(tile.type==='grass'&&(tile.x*11+tile.y*7)%9===0){
       r('#3e773b',x+7,y+15,1,5);r('#6e9b46',x+5,y+16,5,1)
       r('#edc982',x+6,y+13,3,2);r('#fff0bb',x+7,y+12,1,1)
@@ -2176,6 +2221,33 @@ function parityStructure(p,P,o,t,s,fallback){
   if(o.build||!['home','inn','press','converter','well','depot','spray','pick','haul','feed','muck','soil','bee'].includes(o.kind))
     return fallback(p,P,o,t,s)
   const k=o.kind,d=builds[k]
+  if(k==='home'){
+    const edge='#48372f',roof='#874c41',trim='#ffc991'
+    oval('#283f3266',4,1,30,9)
+    box('#ab7b55',-27,-42,53,44,edge)
+    r('#fbdaa6',-24,-38,40,33)
+    for(let y=-34;y<-4;y+=7)r('#dca778',-24,y,40,1)
+    r('#885951',16,-39,8,39)
+    for(let y=-34;y<-4;y+=7)r('#a66c56',17,y,7,1)
+    box('#ab7064',15,-61,9,16,edge);r('#f0ad8e',15,-62,10,3)
+    for(let y=0;y<26;y++){
+      const half=Math.ceil((y+6)*32/31)
+      r(edge,-half-1,-67+y,2*half+3,2)
+      r(y%5===0?'#db9676':roof,-half,-67+y,2*half+1)
+      if(y>8)for(let x=-half+4;x<half;x+=8)r('#ae6857',x+(y%2),-67+y,1)
+    }
+    r('#55342e',-34,-42,68,4);r(trim,-29,-39,55,2)
+    oval(edge,0,-51,6,6);oval('#e7c783',0,-51,4,4)
+    r('#694a39',0,-55,1,8);r('#694a39',-4,-51,9)
+    box('#714234',-8,-32,16,31,edge)
+    r('#ad714c',-5,-29,10,24);r('#d58d57',-4,-27,3,20);r('#ffe29d',3,-16,2,2)
+    box('#f5d282',-22,-28,11,12,edge);r('#a56e4b',-17,-27,1,10)
+    r('#ffd9a2',-23,-16,13,2)
+    box('#795445',-11,-2,23,4,edge);r(trim,-10,-2,21,1)
+    box('#905541',17,-7,10,7,edge)
+    for(let i=0;i<3;i++){r('#567846',18+i*3,-12,2,6);r(i%2?'#fff2ab':'#f58c86',17+i*3,-13,3,2)}
+    return
+  }
   if(k==='home'||k==='inn'){
     const w=Math.min(48,d.w*14), tone=k==='home'?['#274e49','#4e775a','#9fbb73']:['#3d596b','#6a8c9a','#b1bdc8']
     pad(p,w,10)
@@ -2206,6 +2278,9 @@ function parityStructure(p,P,o,t,s,fallback){
     oval(metal[0],0,-15,29,16);oval(metal[2],0,-16,27,14)
     oval(metal[3],0,-16,23,12);oval('#5c798a',0,-17,19,9)
     oval(active?'#9ae182':'#7d9f93',0,-17,16,7)
+    r('#e9cd7e',-21,-9,40,2);r('#344c54',-17,-6,35,2)
+    box('#857150',-10,-5,20,8,metal[0]);r('#e3bc68',-7,-3,14,2)
+    r(active?'#daff9a':'#aba77f',-3,0,7,1)
     for(let i=0;i<3;i++){
       const a=t*(active?2:.15)+i*Math.PI*2/3,x=Math.cos(a)*10,y=Math.sin(a)*5-17
       line('#d7e0c8',0,-17,x,y,2)
@@ -2218,6 +2293,10 @@ function parityStructure(p,P,o,t,s,fallback){
     pad(p,17,9)
     oval(metal[0],0,-8,14,9);oval(metal[3],0,-9,12,8);oval('#305d73',0,-9,9,6)
     r('#99d4db',Math.sin(t)*5-4,-11,7);r('#5fa0b7',-6,-7,5)
+    line('#684b38',-13,-8,-13,-23,3);line('#684b38',12,-8,12,-23,3)
+    line('#b48657',-12,-9,-12,-23);line('#b48657',13,-9,13,-23)
+    line('#714d38',-16,-24,15,-24,3);r('#dfac73',-15,-24,29,1)
+    line('#e4cf9e',0,-21,0,-13);box('#aebbac',-3,-14,7,5,metal[0])
     return
   }
   const width=k==='depot'?22:d.w*12
@@ -2333,7 +2412,7 @@ const {fruit,bed,icon}=module10
 const {builds,crops,berries,campaign}=module2
 const {interpolate}=module7
 const registry={vista,fringe,land,structure,character,fruit,bed,icon,palette}
-const referenceRegistry={...registry,vista:parityVista,fringe:parityFringe,land:parityLand,
+const referenceRegistry={...registry,vista:parityVista,fringe:parityFringe,land:parityLand,bed:(p,o,t)=>bed(p,o,t,true),
   structure:(p,P,o,t,s)=>parityStructure(p,P,o,t,s,structure),
   character:(p,w,t)=>parityWorker(p,w,t,character)}
 function camera(width,height,area,view){
