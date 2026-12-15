@@ -9,3 +9,6 @@
 - The farm now shows the long-term goal and current expansion count above the next action.
 - The tutorial illustrates planting, automatic work, and biofuel-powered bots with game sprites.
 - Freshened Open Range with less terrain speckle, subtle wildflowers, and brighter building trim. Simulation rules, save format, and runtime remain unchanged.
+
+## Postcards from Open Range
+- Added four optional illustrated story cards, available from Farm goal and Help. Existing milestones unlock the later cards; no cutscenes or new save fields.
