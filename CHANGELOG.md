@@ -1,5 +1,9 @@
 # Orchard Circuit changelog
 
+## Farmhands face their work
+- Bramble, animal residents, the fox and bots now face four directions, including distinct front and back views. Camera rotation keeps their direction lined up with the path.
+- Foot shadows, paws, hats and robot attachments help the little figures read at a glance. Farm jobs and save data are unchanged.
+
 ## Animals that move like animals
 - Redesigned the house residents as natural animals. The badger and beaver walk on all four feet, the rabbit and frog hop, and the owl has folded wings and talons. Bramble and the bots are unchanged.
 
