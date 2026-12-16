@@ -2150,6 +2150,121 @@ function cottage(p,key,t){
     for(let i=0;i<8;i++)r('#a85526',Math.cos(i*.785)*7,Math.sin(i*.785)*7-28,1,2)
   }else move(0,-29,()=>{p.c.scale(.55,.55);icon(p,({inn:'turnip',shop:'parts',apiary:'berry',studio:'star',hall:'store',museum:'fossil',school:'carrot'})[key])})
 }
+// The rooflines and front profiles identify these homes even at farm zoom.
+function landmark(p,key,t){
+ const {r,oval,box,line,move}=p
+ const c=roofs[key]
+ const arch=(x,y,w,h,col,edge=ink)=>{
+   const rad=Math.floor(w/2)
+   oval(edge,x,y+rad,rad,rad)
+   r(edge,x-rad,y+rad,w,h-rad)
+   oval(col,x,y+rad,rad-2,rad-2)
+   r(col,x-rad+2,y+rad,w-4,h-rad-2)
+ }
+ const dome=(x,top,rx,base,col)=>{
+   for(let y=top;y<=base;y++){
+     const u=(y-base)/(base-top),span=Math.max(2,Math.round(rx*Math.sqrt(1-u*u)))
+     r(col,x-span,y,2*span+1)
+   }
+ }
+ const wall=(x,y,w,h,color,side,trim)=>{
+   box(color,x,y,w,h)
+   for(let i=0;i<h-7;i+=6)r(trim,x+3,y+4+i,w-8)
+   r(side,x+w-9,y+2,7,h-4);r(trim,x+2,y+h-5,w-4,2)
+ }
+ const window=(x,y,w,h)=>{box('#f8d586',x,y,w,h);r('#8b6b57',x+Math.floor(w/2),y+2,1,h-3);r('#fff0b1',x+2,y+2,w-4,1);r(wood,x-1,y+h,w+2,2)}
+ const door=(x,y,w,h,color)=>{arch(x,y,w,h,color);r('#e9b779',x+Math.floor(w/2)-4,y+h-7,2,2);box('#b08568',x-Math.floor(w/2)-2,y+h-1,w+4,3)}
+ const step=(x,y,w)=>{box('#b78763',x,y,w,4);r('#f1ca91',x+2,y+1,w-4)}
+ const ledge=(x,y,w,top,side)=>{box(side,x,y,w,7);r(top,x+2,y+1,w-4,2)}
+ const sign=(x,y,key)=>move(x,y,()=>{p.c.scale(.58,.58);icon(p,key)})
+ if(key==='inn'){
+   // Haiku's low hillside burrow: sod roof, round green door and rabbit-ear vents.
+   dome(0,-31,29,1,ink);dome(0,-30,27,0,'#567644')
+   dome(-3,-28,22,-3,'#88a45a')
+   const patches=[[-18,-17],[-10,-24],[2,-25],[15,-18],[-24,-10],[22,-8]]
+   for(const [x,y] of patches){line('#4b743f',x,y,x+2,y-4,2);r('#bed080',x+3,y-1,3,2)}
+   for(const x of [-5,3]){line(ink,x,-25,x-2,-38+(x>0?2:0),4);line('#a5bc72',x,-26,x-2,-37+(x>0?2:0),2)}
+   arch(1,-22,25,25,'#bd805b');arch(1,-19,18,21,'#527f70','#694438')
+   oval('#edc57d',6,-8,2,1);step(-13,0,28);window(-21,-14,8,8)
+   for(const x of [-25,23])blossoms(p,x,-4,x>0?'#f4a9ae':cream)
+ }else if(key==='shop'){
+   // A row of metal sawtooth bays, work lights and an exposed gear.
+   wall(-28,-35,56,39,'#818c9a','#4d566e','#a4a5a8')
+   for(const x of [-30,-10,10]){
+     for(let i=0;i<17;i++){const yy=-36-i;const w=Math.max(3,22-i)
+       r(ink,x,yy,w);r(i%4===0?'#91c6bc':'#47898d',x+1,yy,w-2)}
+     r('#223c4c',x+2,-37,18,3)
+   }
+   ledge(-29,-35,58,'#b2bfbb','#47687a')
+   box('#354b5d',-10,-27,22,29);r('#6c9aab',-8,-24,18,19)
+   for(let x=-7;x<10;x+=4)r('#4c748a',x,-23,1,20)
+   for(const x of [-24,15])window(x,-26,9,10)
+   oval(ink,19,-44,6,6);oval('#dba866',19,-44,5,5);oval('#535160',19,-44,2,2)
+   step(-13,0,27)
+ }else if(key==='studio'){
+   // Sonnet's florist frontage: offset loft, hanging sign and striped storefront awning.
+   wall(-27,-27,54,31,'#d4a7a1','#a97886','#ebc1ac')
+   wall(-22,-43,37,19,'#a77c9d','#745270','#d2a0a4')
+   roof(p,-27,-56,47,15,c);window(-13,-41,12,11)
+   line(ink,19,-41,19,-27,2);line(wood,14,-41,24,-41,2)
+   box('#f0b885',18,-39,12,13);sign(24,-33,'star')
+   box('#63908d',-22,-18,24,16);r('#b6cfab',-20,-16,20,11);r('#4a7478',-11,-17,2,12)
+   for(const x of [-18,-14,-5,-1])blossoms(p,x,-7,x%2?'#f5a8c3':'#fff1ac')
+   for(let i=0;i<48;i+=6){r(i%12===0?'#f5d38f':'#b85c86',-24+i,-27,6,6);r(i%12===0?'#cfa879':'#8b466a',-24+i,-21,6,2)}
+   door(15,-18,14,20,'#835576');step(6,0,18)
+ }else if(key==='hall'){
+   // Pinion's tall clock loft with a lower stone wing to the left.
+   wall(-27,-26,30,30,'#c3b19e','#877e80','#d8be9c')
+   ledge(-29,-30,33,'#92b58e','#527b73');window(-21,-19,13,13)
+   wall(-6,-44,30,48,'#b4ad8c','#7d877d','#d3c59a')
+   for(let i=0;i<23;i++){
+     const half=Math.min(18,Math.floor(i*.71)+1)
+     r(ink,9-half,-68+i,2*half+2,2);r(i%6===0?c[2]:c[1],10-half,-68+i,2*half,1)
+   }
+   line('#84664c',10,-70,10,-76,2);r('#e8cc7b',10,-75,9,2)
+   oval(ink,9,-36,8,8);oval('#efdc9e',9,-36,6,6);line('#685465',9,-36,9,-40);line('#685465',9,-36,12,-34)
+   door(9,-21,14,23,'#527567');step(0,0,18)
+ }else if(key==='apiary'){
+   // Forbic's hexagonal honey lodge, with honeycomb windows and a tiny porch.
+   wall(-25,-26,50,30,'#b8764c','#91573d','#e6a268')
+   for(let i=0;i<20;i++){
+     const h=Math.min(28,13+i)
+     r(ink,-h-1,-47+i,h*2+3,2);r(i%5===0?'#ffd98a':i%5===4?'#ad643c':'#d98c46',-h,-47+i,h*2+1)
+   }
+   ledge(-29,-28,58,'#ffc97b','#aa6536')
+   for(const x of [-16,16]){
+     for(let i=-5;i<=5;i++){const pad=Math.max(0,Math.abs(i)-2);r(ink,x-6+pad,-18+i,13-2*pad);if(Math.abs(i)<5)r('#e9bd61',x-4+pad,-18+i,9-2*pad)}
+     r('#fbdf92',x-2,-21,4,1)
+   }
+   door(0,-20,16,22,'#8e6446');step(-10,0,21)
+   box('#dfa85a',23,-9,8,10);r('#8f6141',24,-6,6,1);r('#8f6141',24,-3,6,1)
+ }else if(key==='museum'){
+   // Slate's reclaimed barn: wide gambrel roof and double cross-braced doors.
+   wall(-27,-27,55,31,'#a75851','#743e4d','#c68166')
+   for(let i=0;i<25;i++){
+     const h=i<8?10+i:Math.min(28,18+Math.floor((i-8)*.8))
+     r(ink,-h-2,-51+i,h*2+5,2);r(i%6===0?'#b69a83':'#716374',-h,-51+i,h*2+1)
+   }
+   ledge(-30,-28,60,'#b89882','#664b56');window(-6,-43,12,9)
+   box('#784846',-13,-23,26,24);r('#c4866b',-12,-22,24,21);r(ink,0,-21,1,22)
+   for(const x of [-11,1]){line('#f0c196',x,-20,x+8,-4,2);line('#f0c196',x+8,-20,x,-4,2)}
+   step(-15,0,30);sign(21,-12,'fossil')
+ }else if(key==='school'){
+   // Splunk's seed greenhouse: a curved glass canopy with bright potting trays.
+   dome(0,-48,29,2,ink);dome(0,-47,27,0,'#5f8f84');dome(-2,-45,23,-4,'#a5d7b4')
+   for(let yy=-44;yy<-4;yy+=8){
+     const span=Math.round(26*Math.sqrt(Math.max(0,1-(yy+5)**2/(43**2))))-2
+     r('#437972',-span,yy,span*2,2)
+   }
+   for(const x of [-15,0,15])line('#598e84',x*.55,-44,x,-6,2)
+   line('#e9efd0',-14,-36,-20,-24,2);line('#e9efd0',1,-42,-4,-34,2)
+   for(const x of [-22,12]){
+     box('#ac7355',x,-13,12,10)
+     for(let i=0;i<3;i++)line('#3d7451',x+i*3+2,-13,x+i*3+3,-18-i%2,2)
+   }
+   door(0,-23,17,25,'#52897e');step(-10,0,22)
+ }
+}
 function press(p,t,s){
   const {box,r,line,oval,star,move}=p
   const on=s.timer>0
@@ -2205,7 +2320,8 @@ function structure(p,P,o,t,s){
     for(let i=-d.w*13+2;i<d.w*13-5;i+=7)line(ink,i,-4,i+4,-9,2)
     return
   }
-  if(roofs[k])return cottage(p,k,t)
+  if(k==='home')return cottage(p,k,t)
+  if(d.tab==='Homes')return landmark(p,k,t)
   if(k==='press')return press(p,t,s)
   if(k==='well')return well(p,t)
   if(d.tab==='Bots'){
@@ -2355,6 +2471,22 @@ const residentArt={
  school:{species:'Frog',fur:'#8fc56a',shade:'#588f56'}
 }
 
+// Render-time gait only: no changes to travel speed, paths, or saves.
+function travelGait(w,action,t,motion=true){
+ if(!motion||action!=='travel')return {stride:0,hop:0,sway:0}
+ if(w.role==='pet'){
+   const phase=t*15
+   return {stride:Math.round(Math.sin(phase)*2),hop:Math.round(Math.abs(Math.sin(phase))*1.5),sway:0}
+ }
+ if(w.kind==='inn'){
+   const p=(t*3.4)%1
+   const hop=p>.19&&p<.84?Math.round(5*Math.sin((p-.19)/.65*Math.PI)):0
+   return {stride:Math.round(Math.cos(p*2*Math.PI)*2),hop,sway:0}
+ }
+ if(w.bot)return {stride:0,hop:0,sway:w.kind==='spray'?Math.sin(t*9)*1.4:0}
+ return {stride:Math.round(Math.sin(t*16)*2),hop:0,sway:0}
+}
+
 function residentSprite(p,k,pose,animate=true){
  const spec=residentArt[k]
  if(!spec)return false
@@ -2362,7 +2494,7 @@ function residentSprite(p,k,pose,animate=true){
  const {fur,shade}=spec
  const {stride,action,pulse}=pose
  const traveling=action==='travel'
- const hop=animate&&traveling&&['inn','school','hall'].includes(k)?Math.round(Math.abs(pulse)*(k==='school'?4:2)):0
+ const hop=k==='inn'?pose.hop||0:animate&&traveling&&['school','hall'].includes(k)?Math.round(Math.abs(pulse)*(k==='school'?4:2)):0
  const sniff=action==='idle'?0:Math.round(pulse)
  const ellipse=(c,x,y,w,h)=>{oval(edge,x,y,w,h);oval(c,x,y,w-1,h-1)}
  const eye=(x,y)=>{r(edge,x,y,2,3);r('#fff7e5',x,y,1)}
@@ -2536,7 +2668,8 @@ function axialSprite(p,w,pose,away){
    box(c,-wide+4,-22+y,wide*2-8,9,edge)
    r('#f3dbab',-wide+6,-21+y,wide*2-12,2)
    if(k==='spray'){
-     ovalEdge('#7bd9dc',0,away?-18:-13,7,9);r('#ccfbec',-3,away?-24:-19,5,2)
+     const tank=Math.round(pose.tankSway||0)
+     ovalEdge('#7bd9dc',tank,away?-18:-13,7,9);r('#ccfbec',tank-3,away?-24:-19,5,2)
      line('#4e8795',5,-12,10,away?-25:-5,2)
    }else if(k==='haul'){
      box('#a77851',-9,away?-13:-22,18,11,edge)
@@ -2567,7 +2700,7 @@ function axialSprite(p,w,pose,away){
  const {fur,shade}=spec
  const rabbit=!fox&&k==='inn',frog=!fox&&k==='school',owl=!fox&&k==='hall'
  const badger=!fox&&k==='apiary',beaver=!fox&&k==='shop',panda=!fox&&k==='studio',mole=!fox&&k==='museum'
- const hop=walking&&(rabbit||frog)?Math.round(Math.abs(pulse)*(frog?3:2)):0
+ const hop=rabbit||fox?pose.hop||0:walking&&frog&&pose.motion?Math.round(Math.abs(pulse)*3):0
  move(0,-hop,()=>{
    const body=frog?11:owl?9:rabbit?8:10
    for(const d of [-1,1]){
@@ -2611,7 +2744,7 @@ function axialSprite(p,w,pose,away){
  return true
 }
 
-return {residentArt,residentSprite,utilitySprite,axialSprite}
+return {residentArt,travelGait,residentSprite,utilitySprite,axialSprite}
 })()
 
 // art/parity.mjs
@@ -2621,7 +2754,7 @@ const {rand}=module11
 const {TW,TH}=module12
 const {builds}=module2
 const {fruit}=module13
-const {residentSprite,utilitySprite,axialSprite}=module15
+const {residentSprite,utilitySprite,axialSprite,travelGait}=module15
 
 const metal=['#273140','#4c5c72','#71869a','#a3b5c8','#d9dfe3']
 const colors={spray:'#73bbd4',pick:'#f0ce74',haul:'#a4ce7a',feed:'#f2b28a',muck:'#d69eb3',soil:'#b3cf9a',bee:'#e9c583'}
@@ -2787,12 +2920,13 @@ function parityStructure(p,P,o,t,s,fallback){
 function workerPose(w,t,animateIdle=true){
   const moving=w.px!==w.x||w.py!==w.y
   const action=moving?'travel':w.job?.work>0?(w.job.picked?'unload':w.job.kind):'idle'
-  const stride=moving&&!w.bot?Math.round(Math.sin(t*16)*2):0
+  const gait=travelGait(w,action,t,animateIdle)
+  const stride=gait.stride
   // Only the live, unassigned caretaker performs idle actions. No tasks or movement are created.
   const resting=animateIdle&&action==='idle'&&!w.job&&!w.bot&&w.kind==='home'&&Number.isFinite(w.id)
   const beat=t+(resting?w.id%5*.27:0),reach=(beat+7)%11.5
   const stretch=resting?Math.max(0,Math.round(7*(1-Math.abs(reach-9)/.82))):0
-  return {action,stride,wheel:moving&&w.bot?Math.floor(t*18)%4:0,
+  return {action,stride,hop:gait.hop,tankSway:gait.sway,motion:animateIdle,wheel:animateIdle&&moving&&w.bot?Math.floor(t*18)%4:0,
     pulse:Math.sin(t*12),phase:(t*6)%1,stretch,
     blink:resting&&beat%3.9>3.72,sway:resting?Math.round(Math.sin(beat*2)*.8):0}
 }
@@ -2805,7 +2939,11 @@ function parityWorker(p,w,t,fallback,animateIdle=true,direction){
       return
     }
   }
-  if(w.role==='pet')return fallback(p,{...w,face:flip?-1:1},t)
+  if(w.role==='pet'){
+    // The side sprite already cycles its paws at t*15; the trot uses that same beat.
+    const pose=workerPose(w,t,animateIdle)
+    return p.move(0,-pose.hop,()=>fallback(p,{...w,face:flip?-1:1},animateIdle?t:0))
+  }
   const {r,oval,box,move,line}=p
   const pose=workerPose(w,t,animateIdle)
   const {action,stride:step,wheel,pulse,phase,blink,sway,stretch}=pose
@@ -2860,10 +2998,12 @@ function parityWorker(p,w,t,fallback,animateIdle=true,direction){
     }else if(w.kind==='spray'){
       wheels(6,-6)
       box('#5fa7ad',-9,-14,18,11,edge)
-      oval(edge,-5,-20,8,10);oval('#77d6e6',-5,-20,7,9)
-      oval('#549bae',-5,-17,5,5);line('#d2f8ed',-9,-18,-9,-25,2)
-      r('#75b5be',-10,-16,10,2);box('#b6dcba',-8,-32,7,5,edge)
-      r('#f6e6a2',-7,-31,4,2);eyes(2,-15,10)
+      move(Math.round(pose.tankSway),0,()=>{
+        oval(edge,-5,-20,8,10);oval('#77d6e6',-5,-20,7,9)
+        oval('#549bae',-5,-17,5,5);line('#d2f8ed',-9,-18,-9,-25,2)
+        r('#75b5be',-10,-16,10,2);box('#b6dcba',-8,-32,7,5,edge)
+        r('#f6e6a2',-7,-31,4,2)
+      });eyes(2,-15,10)
       const nozzle=watering?-8+Math.round(pulse):-14
       line(edge,8,-10,15,nozzle,3);line('#fecc82',9,-10,15,nozzle)
       if(watering)for(let i=0;i<4;i++){
@@ -2927,7 +3067,7 @@ const {interpolate}=module10
 const registry={vista,fringe,land,structure,fruit,bed,icon,palette,
   character:(p,w,t,animateIdle,direction)=>parityWorker(p,w,t,character,animateIdle,direction)}
 const referenceRegistry={...registry,vista:parityVista,fringe:parityFringe,land:parityLand,bed:(p,o,t)=>bed(p,o,t,true),
-  structure:(p,P,o,t,s)=>parityStructure(p,P,o,t,s,structure)}
+  structure:(p,P,o,t,s)=>o.kind==='home'||builds[o.kind]?.tab==='Homes'?structure(p,P,o,t,s):parityStructure(p,P,o,t,s,structure)}
 // Turn the ground grid, not the canvas. Sprite art is always drawn screen-upright.
 function rotate(turn,x,y){
   switch(turn){
@@ -3011,6 +3151,13 @@ function drawIcon(ctx,key,size,art=registry){
     return
   }
   const d=builds[key]
+  if(key==='home'||d?.tab==='Homes'){
+    ctx.translate(Math.round(size/2),Math.round(size*.85))
+    ctx.scale(size/94,size/94)
+    art.structure(p,P,{kind:key},0,{bins:[]})
+    ctx.restore()
+    return
+  }
   const k=d?d.w===2||key==='tower'?65:key==='bed'||key==='patch'||d?.plot?34:42:25
   ctx.translate(Math.round(size/2),Math.round(size*(d&&key!=='bed'&&key!=='patch'&&!d.plot ? .83:.52)))
   ctx.scale(size/k,size/k)

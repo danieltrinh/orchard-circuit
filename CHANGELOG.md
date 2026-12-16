@@ -1,5 +1,9 @@
 # Orchard Circuit changelog
 
+## Homes and helpers with their own style
+- Eight homes have individual rooflines and details, from Haiku’s turf burrow and Echo’s sawtooth workshop to Pinion’s clock loft and Splunk’s seed greenhouse. The map and home preview show the same building art.
+- Haiku hops, the fox trots, and the Water Bot rolls with a swaying tank in all four directions. Reduced motion skips those flourishes. Existing layouts, prices, and saves are unchanged.
+
 ## Farmhands face their work
 - Bramble, animal residents, the fox and bots now face four directions, including distinct front and back views. Camera rotation keeps their direction lined up with the path.
 - Foot shadows, paws, hats and robot attachments help the little figures read at a glance. Farm jobs and save data are unchanged.
