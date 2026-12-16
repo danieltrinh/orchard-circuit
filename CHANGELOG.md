@@ -1,5 +1,9 @@
 # Orchard Circuit changelog
 
+## Meet the farmhands
+- House residents have distinct animal designs, including Forbic the badger, Haiku the rabbit, and Echo the beaver. Their portraits appear in Farmhands and home previews.
+- Each bot has a job-specific shape, from the Berry Bot’s tracked picker to the Water Bot’s tank and the Waste Bot’s scoop. This is a visual update; farm jobs and saves are unchanged.
+
 ## Find berry bushes faster
 - Build lists unlocked berry bushes first, with Blueberries at the start of the campaign berry list. Locked berries follow in progression order. Prices and unlock requirements are unchanged.
 
