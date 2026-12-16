@@ -2346,81 +2346,96 @@ const edge='#303242'
 const pale='#fff1ca'
 
 const residentArt={
- inn:{species:'Rabbit',fur:'#ddc3d8',shade:'#ad88a7',coat:'#387f80'},
- shop:{species:'Beaver',fur:'#b98361',shade:'#86573e',coat:'#32688c'},
- studio:{species:'Red panda',fur:'#db754d',shade:'#ab4e3b',coat:'#785ca9'},
- hall:{species:'Owl',fur:'#ac8ecd',shade:'#74578d',coat:'#4e5e84'},
- apiary:{species:'Badger',fur:'#8d99a5',shade:'#596475',coat:'#d39236'},
- museum:{species:'Mole',fur:'#706e8d',shade:'#53526b',coat:'#a66d48'},
- school:{species:'Frog',fur:'#8fc56a',shade:'#588f56',coat:'#39778b'}
+ inn:{species:'Rabbit',fur:'#ddc3d8',shade:'#ad88a7'},
+ shop:{species:'Beaver',fur:'#b98361',shade:'#86573e'},
+ studio:{species:'Red panda',fur:'#db754d',shade:'#ab4e3b'},
+ hall:{species:'Owl',fur:'#ac8ecd',shade:'#74578d'},
+ apiary:{species:'Badger',fur:'#8d99a5',shade:'#596475'},
+ museum:{species:'Mole',fur:'#706e8d',shade:'#53526b'},
+ school:{species:'Frog',fur:'#8fc56a',shade:'#588f56'}
 }
 
-function residentSprite(p,k,pose){
+function residentSprite(p,k,pose,animate=true){
  const spec=residentArt[k]
  if(!spec)return false
  const {r,oval,box,line,move}=p
- const {fur,shade,coat}=spec
- const {stride:s,action,pulse}=pose
- const bob=Math.round(pulse)
+ const {fur,shade}=spec
+ const {stride,action,pulse}=pose
+ const traveling=action==='travel'
+ const hop=animate&&traveling&&['inn','school','hall'].includes(k)?Math.round(Math.abs(pulse)*(k==='school'?4:2)):0
+ const sniff=action==='idle'?0:Math.round(pulse)
  const ellipse=(c,x,y,w,h)=>{oval(edge,x,y,w,h);oval(c,x,y,w-1,h-1)}
- if(k==='shop'){line(edge,6,-10,15,-4,6);ellipse('#674836',16,-3,5,3);r('#b88864',14,-5,4)}
- if(k==='studio'){line(edge,7,-8,15,-14,8);line(fur,7,-7,15,-13,6);r(shade,12,-12,3,5);r(pale,17,-13,4,4)}
- if(k==='hall'){r(edge,-7,-8,14,8);r(shade,-5,-8,10,7);r('#d9a866',-6,-1,4,2);r('#d9a866',2,-1,4,2)}
- else for(const i of [-1,1]){
-   box(shade,i*4-2,-6+i*s,5,7,edge);r(fur,i*4-1,-3+i*s,3)
+ const eye=(x,y)=>{r(edge,x,y,2,3);r('#fff7e5',x,y,1)}
+ const leg=(x,y,phase)=>{
+   const foot=x+stride*phase
+   line(edge,x,y,foot,-3,4);line(shade,x+1,y+1,foot+1,-3,2);r(edge,foot,-1,5,2)
  }
- ellipse(coat,0,-12,k==='school'?9:8,8)
- r('#edb66c',-5,-10,10,2);r(pale,-1,-12,3,5)
- const eye=(x,y)=>{r(edge,x,y,2,3);r(pale,x,y,1)}
- if(k==='inn'){
-   for(const x of [-6,2]){ellipse(fur,x,-33+(x>0?2:0),3,8);r('#d597ad',x-1,-37+(x>0?2:0),2,8)}
-   ellipse(fur,0,-22,9,8);oval(pale,1,-19,6,4)
-   eye(-4,-25);eye(4,-25);r('#955b72',0,-21,3,2)
-   box('#e7d1a9',7,-15+bob*Number(action==='harvest'),8,6,edge)
-   r('#ffebc3',12,-14,4,3);r('#946342',9,-14,3,1)
- }else if(k==='shop'){
-   ellipse(shade,-7,-26,4,4);ellipse(shade,6,-27,4,4)
-   ellipse(fur,0,-22,10,8);oval('#f3cf9e',2,-19,7,5)
-   r(edge,2,-22,4,2);r(pale,1,-17,4,3);r(shade,3,-17,1,3)
-   for(const x of [-6,3]){box('#b9e3db',x,-27,6,5,edge);r(pale,x+1,-26,2)}
-   line(edge,7,-10,13,-17-bob,4);line('#b4d3d4',8,-10,14,-17-bob,2);r('#e8eee0',12,-19-bob,5,2)
- }else if(k==='studio'){
-   for(const x of [-7,6]){ellipse(fur,x,-29,4,5);oval(pale,x,-29,2,3)}
-   ellipse(fur,0,-22,10,8)
-   oval(pale,-5,-23,4,2);oval(pale,5,-23,4,2);oval(pale,1,-18,6,4)
-   eye(-5,-24);eye(4,-24);r(edge,0,-20,3,2)
-   line(edge,-8,-11,-15,-28+bob,3);r('#96dcc5',-15,-32+bob,3,6)
-   r('#f496ab',-4,-12,2,3);r('#ffe09d',3,-10,2,2)
- }else if(k==='hall'){
-   for(const x of [-7,5]){line(edge,x,-23,x,-33,5);r(fur,x+1,-31,2,5)}
-   ellipse(fur,0,-22,10,8)
-   for(const x of [-5,5]){oval('#f9dba9',x,-22,4,5);oval(edge,x,-22,2,3);r(pale,x,-23,1,2)}
-   r('#f1ab53',-1,-20,3,4)
-   move(0,0,()=>{box('#e7cfa5',-10,-12,16,8,edge);r('#a46656',-3,-12,2,7);r('#928478',-7,-10,3);r('#928478',1,-10,3)})
- }else if(k==='apiary'){
-   for(const x of [-7,6])ellipse(shade,x,-26,4,5)
-   ellipse('#d0dad4',0,-21,10,8)
-   for(const i of [-1,1]){line(edge,i*6-1,-27,i*3-1,-18,4);r(pale,i*4,-23,1,2)}
-   oval(pale,1,-16,5,3);r(edge,0,-18,4,2)
-   r('#7d526c',-6,-13,12,3)
-   box('#c6925e',7,-11,11,8,edge);r('#f3c387',8,-8,9);r('#874b6b',9,-12,3,3);r('#6062a3',13,-12,3,3)
- }else if(k==='museum'){
-   ellipse(fur,0,-19,11,8)
-   oval('#ba84a0',8,-16,4,3);r(edge,9,-17,2)
-   box('#ecbe66',-9,-29,16,7,edge);r('#f6cf7c',-12,-24,23,2)
-   box('#efe0a0',-1,-28,6,5,edge);r('#fff6c2',0,-27,3,2)
-   r(edge,-4,-20,2,2);r(edge,2,-20,2,2)
-   line(edge,-7,-12,-15,-20-bob,4);r('#c3c7d2',-17,-23-bob,7,3)
- }else{
-   ellipse(fur,0,-19,11,8)
-   for(const x of [-7,7]){ellipse(fur,x,-25,5,5);oval(pale,x,-25,3,3);r(edge,x,-26,2,3)}
-   r('#436844',-4,-16,9,1);r('#efae91',-8,-16,2);r('#efae91',6,-16,2)
-   box('#cfaa72',7,-13,8,9,edge);r('#f8e3ac',9,-10,4,3);r('#669353',10,-9,2)
- }
- if(action==='water'){
-   line(edge,8,-11,17,-13,3);line('#a8dfea',9,-11,18,-13,2)
-   for(let n=0;n<3;n++)r('#b9f3f9',18+n*2,-10+((pose.phase+n/3)%1)*9,2,2)
- }
+ move(0,-hop,()=>{
+  if(k==='inn'){
+    // Rabbit: round haunches, tucked forepaws, ears swept back in a hop.
+    ellipse('#fbefdf',-11,-9,4,4)
+    ellipse(shade,-5,-7,9,7);ellipse(fur,-5,-8,8,7)
+    ellipse('#e4cadc',-8-stride,-3,6,4);leg(4,-5,1)
+    line(edge,4,-19,1-hop,-32+hop,6);line(fur,5,-19,2-hop,-31+hop,4)
+    line('#da9fb0',6,-20,4-hop,-29+hop,2)
+    line(edge,9,-18,8-hop,-31+hop,5);line(fur,10,-19,9-hop,-30+hop,3)
+    ellipse(fur,7,-14,8,7);oval(pale,11,-11,5,3)
+    eye(9,-16);r('#995673',14,-13,3,2);r('#b17c95',13,-9,2)
+  }else if(k==='hall'){
+    // Low, side-on owl with folded wings and a head that swivels toward work.
+    for(const x of [-3,6]){r(edge,x,-4,3,5);r('#e6af6a',x-1,-1,5,2)}
+    line(edge,-7,-8,-14,-3,6);line(shade,-7,-7,-13,-4,4)
+    ellipse(fur,-3,-11,9,9);ellipse(shade,-6,-11,7,6)
+    for(const y of [-14,-10,-7])r('#c3acd7',-9,y,4,1)
+    ellipse(fur,5+sniff,-21,9,8)
+    for(const x of [-1,10]){line(edge,x,-24,x-1,-30,4);r(fur,x,-28,2,5)}
+    for(const [x,w] of [[3+sniff,4],[12+sniff,3]]){oval('#f6dca5',x,-21,w,5);oval(edge,x+1,-21,2,3);r(pale,x,-23,1,2)}
+    r('#ecac52',8+sniff,-18,4,3)
+  }else if(k==='school'){
+    // Frog: squat body, tucked back legs and a short spring on the move.
+    ellipse(shade,-9-stride,-4,7,5);ellipse(shade,9+stride,-3,6,4)
+    ellipse(fur,-2,-8,13,8)
+    oval('#acd375',2,-7,8,4);ellipse(fur,6,-13,10,6)
+    for(const [x,y] of [[2,-18],[12,-16]]){
+      ellipse(fur,x,y,5,5);oval('#eee5a2',x,y,3,3);r(edge,x+1,y-1,2,3)
+    }
+    line('#456547',9,-11,15,-10);r('#456547',13,-9,3)
+    r('#c6e597',-8,-13,4,2);r('#6a9d69',-10,-8,2,2)
+  }else{
+    // Grounded quadrupeds: far legs behind the body, near legs offset in stride.
+    leg(-8,-5,-1);leg(6,-5,1)
+    if(k==='shop'){
+      line(edge,-9,-7,-20,-3,6);ellipse('#745039',-20,-3,7,4)
+      r('#a97c58',-23,-5,7);r('#a97c58',-21,-2,5)
+    }
+    if(k==='studio'){
+      const tail=traveling?stride:0
+      line(edge,-8,-9,-21,-17+tail,10);line(fur,-8,-8,-21,-16+tail,8)
+      ellipse(shade,-19,-13+tail,7,5);r('#ec9a69',-20,-16+tail,4,7);r('#713849',-24,-14+tail,3,5)
+    }
+    if(k==='apiary'){line(edge,-9,-8,-16,-8,6);line(shade,-11,-8,-16,-8,4)}
+    if(k==='museum'){line(edge,-9,-5,-15,-6,4);r('#a27790',-14,-6,3)}
+    ellipse(fur,-4,-9,k==='apiary'?14:11,k==='museum'?7:8)
+    oval(shade,-4,-6,k==='apiary'?12:9,4)
+    r(k==='apiary'?'#bbc8c9':k==='studio'?'#f0a172':k==='shop'?'#dfa57b':'#a49ab8',-9,-14,9,2)
+    leg(-9,-6,1);leg(6,-6,-1)
+    if(k==='shop'){
+      ellipse(shade,4,-16,4,4);ellipse(fur,8,-12,8,7)
+      oval('#e6b989',13,-9,6,4);r(edge,16,-11,3,2);eye(10,-15);r(pale,14,-6,2,3)
+    }else if(k==='studio'){
+      ellipse(fur,4,-20,4,5);ellipse(fur,12,-19,4,5);r(pale,4,-22,2,4);r(pale,12,-21,2,3)
+      ellipse(fur,9,-13,9,7);oval(pale,6,-15,3,2);oval(pale,13,-15,3,2)
+      oval(pale,13,-10,5,3);eye(12,-15);r(edge,16,-12,3,2)
+    }else if(k==='apiary'){
+      ellipse(shade,4,-16,4,4);ellipse('#d6dfd8',9,-11+sniff,10,6)
+      line(edge,4,-15+sniff,14,-10+sniff,3);r(pale,10,-12+sniff,1,2)
+      r(edge,17,-10+sniff,3,3);r('#9caaae',12,-7+sniff,4,1)
+    }else{
+      ellipse(fur,8,-9,9,6);oval('#d49bad',15,-8+sniff,4,3);r(edge,16,-9+sniff,2);r(edge,9,-11,2)
+      if(action==='dig')for(let i=0;i<3;i++)r('#b88365',14+(pose.phase+i/3)%1*7,-4+(i%2),2,2)
+    }
+  }
+ })
  return true
 }
 
@@ -2739,7 +2754,7 @@ function parityWorker(p,w,t,fallback,animateIdle=true){
       for(const x of [-12,0])r('#f2c587',x,-13,2,5)
       line(edge,10,-17,13,-25,2);r('#eabb62',13,-26,4,3)
       if(w.job?.picked)move(-5+Math.round(action==='unload'?phase*8:0),-15-Math.round(action==='unload'?phase*3:0),()=>{p.c.scale(.68,.68);fruit(p,w.job.item)})
-    }else if(w.bot?utilitySprite(p,w.kind,pose,lamp):residentSprite(p,w.kind,pose)){
+    }else if(w.bot?utilitySprite(p,w.kind,pose,lamp):residentSprite(p,w.kind,pose,animateIdle)){
       // Specialized chassis and animal residents are drawn in farmhands.mjs.
     }else{
       const shell=w.bot?colors[w.kind]||metal[3]:'#a6b9c6'
@@ -2840,7 +2855,8 @@ function drawIcon(ctx,key,size,art=registry){
   const resident=key==='caretaker'?'home':key.startsWith('resident-')?key.slice(9):null
   if(resident==='home'||Object.hasOwn(residentArt,resident)){
     ctx.translate(Math.round(size/2),Math.round(size*.94))
-    ctx.scale(size/46,size/46)
+    const span=resident==='home'?46:56
+    ctx.scale(size/span,size/span)
     referenceRegistry.character(p,{kind:resident,bot:false,power:4,face:1},0)
     ctx.restore()
     return

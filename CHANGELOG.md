@@ -1,5 +1,8 @@
 # Orchard Circuit changelog
 
+## Animals that move like animals
+- Redesigned the house residents as natural animals. The badger and beaver walk on all four feet, the rabbit and frog hop, and the owl has folded wings and talons. Bramble and the bots are unchanged.
+
 ## Meet the farmhands
 - House residents have distinct animal designs, including Forbic the badger, Haiku the rabbit, and Echo the beaver. Their portraits appear in Farmhands and home previews.
 - Each bot has a job-specific shape, from the Berry Bot’s tracked picker to the Water Bot’s tank and the Waste Bot’s scoop. This is a visual update; farm jobs and saves are unchanged.
