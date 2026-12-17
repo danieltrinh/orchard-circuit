@@ -231,8 +231,113 @@ nav button.active,nav button.active:hover:not(:disabled){background:#276749;colo
 <noscript>This farm needs JavaScript enabled.</noscript>
 <script>
 (function(){'use strict'
-// sim/fields.mjs
+// sim/livestock.mjs
 const module0=(()=>{
+const livestock = Object.freeze({
+  cow: Object.freeze({ name: 'Cow', product: 'Milk', price: 18 }),
+  sheep: Object.freeze({ name: 'Sheep', product: 'Wool', price: 24 })
+});
+
+const PRODUCT_CAPACITY = 8;
+
+const adoptionCosts = Object.freeze({ cow: 120, sheep: 150 });
+
+function validBreed(key) {
+  return typeof key === 'string' && Object.hasOwn(livestock, key);
+}
+
+function finishedPen(o) {
+  return o?.kind === 'pen' &&
+    Number.isInteger(o.id) &&
+    Number.isInteger(o.x) &&
+    Number.isInteger(o.y) &&
+    o.build === 0;
+}
+
+function validTray(n) {
+  return Number.isSafeInteger(n) && n >= 0 && n <= PRODUCT_CAPACITY;
+}
+
+function assignLivestock(s, o, key) {
+  if (!validBreed(key)) return 'Unknown livestock breed.';
+  if (!finishedPen(o)) return 'Select a finished Woolly Pen.';
+  if (o.species !== undefined) return 'This pen already has livestock.';
+  if (o.timer || o.manure || (o.animalGoods ?? 0) !== 0)
+    return 'Empty the pen before assigning livestock.';
+
+  const busy = (s.workers ?? []).some(({ job }) =>
+    job && [job.target, job.source, job.targetId, job.sourceId]
+      .some(ref => ref === o.id || ref?.id === o.id)
+  );
+  if (busy) return 'Wait for the workers to finish using this pen.';
+
+  const cost = adoptionCosts[key];
+  if (!Number.isSafeInteger(s.parts) || s.parts < cost)
+    return `You need ${cost} spare parts.`;
+
+  s.parts -= cost;
+  o.species = key;
+  o.animalGoods = 0;
+  return '';
+}
+
+function produceLivestock(o) {
+  if (!finishedPen(o) || !validBreed(o.species)) return;
+  const count = o.animalGoods ?? 0;
+  if (validTray(count) && count < PRODUCT_CAPACITY)
+    o.animalGoods = count + 1;
+}
+
+function sellLivestock(s, o) {
+  if (!finishedPen(o) || !validBreed(o.species))
+    return 'Select a finished pen with assigned livestock.';
+
+  const count = o.animalGoods ?? 0;
+  if (!validTray(count)) return 'Invalid product quantity.';
+  if (!count) return 'The product tray is empty.';
+
+  const proceeds = count * livestock[o.species].price;
+  if (!Number.isSafeInteger(s.parts) || s.parts < 0 ||
+      s.parts > Number.MAX_SAFE_INTEGER - proceeds)
+    return 'Cannot safely add these spare parts.';
+
+  s.parts += proceeds;
+  o.animalGoods = 0;
+  return '';
+}
+
+function livestockPose(o, t, reduceMotion) {
+  const seed = Math.imul(o.id | 0, 0x9e3779b1) >>> 0;
+  const direction = seed & 1 ? 1 : -1;
+
+  if (reduceMotion || !Number.isFinite(t))
+    return { dx: 0, dy: 0, facing: direction < 0 ? 'left' : 'right', pose: 'rest', phase: 0 };
+
+  const time = ((t % 24 + 24 + seed / 4294967296 * 24) % 24);
+  const local = time % 12;
+  const facing = time < 12 ? direction : -direction;
+  const walking = local < 5;
+  const pose = walking ? 'walk' : local < 9 ? 'graze' : 'rest';
+  const progress = Math.min(local / 5, 1);
+  const eased = progress * progress * (3 - 2 * progress);
+  const phase = walking ? (local * 2) % 1
+    : pose === 'graze' ? ((local - 5) / 2) % 1
+    : (local - 9) / 3;
+
+  return {
+    dx: facing * (28 * eased - 14),
+    dy: walking ? -2.5 * Math.sin(Math.PI * phase) : 0,
+    facing: facing < 0 ? 'left' : 'right',
+    pose,
+    phase: phase * Math.PI * 2
+  };
+}
+
+return {livestock,PRODUCT_CAPACITY,adoptionCosts,assignLivestock,produceLivestock,sellLivestock,livestockPose}
+})()
+
+// sim/fields.mjs
+const module1=(()=>{
 // Supplied crop facts. Durations in simulation ticks, again excludes first pick.
 const fields={
   "wheat":{"name":"Wheat","cost":0,"grow":350,"water":2,"again":0,"value":3,"fuel":1,"yield":1,"gates":{}},
@@ -291,7 +396,7 @@ return {fields}
 })()
 
 // sim/bushes.mjs
-const module1=(()=>{
+const module2=(()=>{
 // Reference values: GamePeek crop detail pages, CC BY-SA 4.0 (see FIDELITY.md).
 const referenceBerries={
   "barberries": {
@@ -521,12 +626,12 @@ return {referenceBerries}
 })()
 
 // sim/data.mjs
-const module2=(()=>{
+const module3=(()=>{
 // All prices in parts, then sunfuel. Time is measured in fifths of a second.
 const HZ = 5
 const VERSION = 1
-const {fields}=module0
-const {referenceBerries}=module1
+const {fields}=module1
+const {referenceBerries}=module2
 const crops = {
   ...fields,
   porcini:{name:'Porcini',cost:0,water:0,grow:2400,yield:1,value:0,fuel:2,gates:{},wild:true},
@@ -625,7 +730,7 @@ add('hive','Bee skep','Build',30,2,'Pollinates bushes within 5 tiles. Receives b
 for (const [id,b] of Object.entries(berries))
   add(id,b.name,'Build',b.price??20,b.priceFuel??b.fuel,b.gates?'Berry Bots pick fruit for biofuel. Bees speed up fruiting.':'Within 5 tiles of a skep · '+b.ticks/HZ+'s base growth · '+b.fuel+' fuel per delivery.',b.gates?{gates:b.gates}:{requires:'apiary',need:b.need||0})
 add('dig','Dig site','Build',35,2,'Nell uncovers up to 8 fossils here. Recycle spent sites.',{requires:'museum'})
-add('pen','Woolly pen','Build',50,2,'Trade 3 fossils for a woolly. Each meal turns a crop into manure and 8 parts.',{requires:'museum',w:2,fossils:3})
+add('pen','Woolly pen','Build',50,2,'Trade 3 fossils for a Woolly Pen. Keep the manure loop, or inspect an idle pen to adopt a cow or sheep.',{requires:'museum',w:2,fossils:3})
 add('compost','Composter','Build',25,1,'Receives manure and makes rich soil for permanent +1 yields.',{requires:'museum'})
 add('tower','Daystar','Build',400,32,'Optional monument. Needs 150 produce, 3 new parcels and 4 cottages.',{...big,unique:true})
 const bot=(id,name,cost,fuel,role,info)=>add(id,name,'Bots',cost,fuel,info,{role})
@@ -670,8 +775,8 @@ return {HZ,VERSION,crops,berries,routeMaps,campaign,seedKeys,maps,canVisit,field
 })()
 
 // sim/parcels.mjs
-const module3=(()=>{
-const {campaign,parcelsFor}=module2
+const module4=(()=>{
+const {campaign,parcelsFor}=module3
 
 const directions=[[0,-1,'North'],[1,0,'East'],[0,1,'South'],[-1,0,'West']]
 const axisId=i=>i===0?'0,0':((i%2?1:-1)*Math.ceil(i/2))+',0'
@@ -736,9 +841,9 @@ return {ownedParcels,parcelChoices,validParcels,buyParcel}
 })()
 
 // sim/world.mjs
-const module4=(()=>{
-const {ownedParcels}=module3
-const {builds,crops,berries,parcelsFor,maps,VERSION,campaign,nameOf,referenceResidents}=module2
+const module5=(()=>{
+const {ownedParcels}=module4
+const {builds,crops,berries,parcelsFor,maps,VERSION,campaign,nameOf,referenceResidents}=module3
 
 function ground(s,x,y,owned=ownedParcels(s)) {
   if(!owned.some(p=>x>=p.x&&x<p.x+p.w&&y>=p.y&&y<p.y+p.h))return 'wild'
@@ -869,9 +974,9 @@ return {ground,byId,ready,at,used,isPress,pressTank,storageStock,spaceOf,stores,
 })()
 
 // sim/fuel.mjs
-const module5=(()=>{
-const {campaign}=module2
-const {effect,priceCharge}=module4
+const module6=(()=>{
+const {campaign}=module3
+const {effect,priceCharge}=module5
 
 const fuelRate=s=>campaign(s)?10:12
 const fuelMinimum=s=>s.workers.reduce((n,w)=>n+(w.bot&&(!w.disabled||w.job)?1:0),0)*priceCharge(s)
@@ -892,11 +997,12 @@ return {fuelRate,fuelMinimum,fuelFloor,saleCapacity,sellFuel}
 })()
 
 // sim/actions.mjs
-const module6=(()=>{
-const {buyParcel}=module3
-const {sellFuel}=module5
-const {builds,crops,berries,parcelsFor,priorities,steadyPlans,fieldPlans,campaign,nameOf,referenceJobs}=module2
-const {ground,at,byId,ready,sow,held,used,reserved,stores,create,recruit,goalRequirements,effect}=module4
+const module7=(()=>{
+const {assignLivestock,sellLivestock}=module0
+const {buyParcel}=module4
+const {sellFuel}=module6
+const {builds,crops,berries,parcelsFor,priorities,steadyPlans,fieldPlans,campaign,nameOf,referenceJobs}=module3
+const {ground,at,byId,ready,sow,held,used,reserved,stores,create,recruit,goalRequirements,effect}=module5
 
 const referenceBotPrices={spray:[[140,4],[140,8],[160,15]],pick:[[260,3],[260,8],[290,18]],haul:[[310,5],[320,16],[410,60]]}
 const plan=(s,key)=>campaign(s)?fieldPlans[key]:s.map==='steady'?steadyPlans[key]:null
@@ -946,6 +1052,7 @@ function immovable(s,o,recycle=false) {
   if(recycle){
     if(o.kind==='tower'||builds[o.kind].who)return 'Permanent home or landmark'
     if(o.kind==='well'&&s.objects.filter(a=>a.kind==='well'&&!a.build).length<2)return 'Keep one working well'
+    if(o.species)return 'An occupied pasture cannot be recycled; move it instead'
     if(o.cap||o.crop||o.soil||o.manure||o.timer||o.bins?.length||o.fruit||(o.stock&&used(o)))return 'Empty it before recycling'
   }
   return ''
@@ -1051,6 +1158,8 @@ function act(s,a) {
     bot.disabled=!bot.disabled
     return ''
   }
+  if(type==='adopt-animal')return assignLivestock(s,o,key)
+  if(type==='sell-animal-goods')return sellLivestock(s,o)
   if(type==='sell')return sellFuel(s,a.amount)
   if(type==='fuel-reserve'){
     if(!Number.isSafeInteger(a.amount)||a.amount<0)return 'Enter a whole biofuel amount, 0 or more'
@@ -1148,8 +1257,8 @@ return {harvestNeed,price,locked,available,immovable,finishMove,preview,upgradeC
 })()
 
 // sim/seeding.mjs
-const module7=(()=>{
-const {campaign,crops,seedKeys}=module2
+const module8=(()=>{
+const {campaign,crops,seedKeys}=module3
 
 const canSow=(s,k)=>Object.entries(crops[k].gates||{}).every(([crop,n])=>(s.counts[crop]||0)>=n)
 function recentFieldSeeds(s){
@@ -1182,10 +1291,11 @@ return {recentFieldSeeds,recordFieldHarvest,patchBeds,seedingStatus}
 })()
 
 // sim/tasks.mjs
-const module8=(()=>{
-const {recentFieldSeeds}=module7
-const {builds,crops,berries,campaign,seedKeys,referenceJobs}=module2
-const {byId,ground,used,stores,radius,priceCharge,reserved,ripe,yieldOf,thirsty,isPress,pressTank,spaceOf,storageStock}=module4
+const module9=(()=>{
+const {PRODUCT_CAPACITY}=module0
+const {recentFieldSeeds}=module8
+const {builds,crops,berries,campaign,seedKeys,referenceJobs}=module3
+const {byId,ground,used,stores,radius,priceCharge,reserved,ripe,yieldOf,thirsty,isPress,pressTank,spaceOf,storageStock}=module5
 
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
 const nearest=(from,list)=>list.reduce((best,o)=>!best||distance(from,o)<distance(from,best)?o:best,null)
@@ -1258,7 +1368,7 @@ function select(s,w,kind,claims) {
       }
       break
     case 'feed':{
-      t=pick('pen',p=>!p.timer&&!p.manure)
+      t=pick('pen',p=>!p.timer&&(p.species?(p.animalGoods??0)<PRODUCT_CAPACITY:!p.manure))
       if(!t)return null
       const src=supply(t,[],false)
       if(src)return plan(kind,src.d,t,src.key)
@@ -1353,14 +1463,15 @@ return {inReach,pollinator,pressState,assign,route}
 })()
 
 // sim/engine.mjs
-const module9=(()=>{
-const {finishMove}=module6
-const {recordFieldHarvest}=module7
-const {ownedParcels}=module3
-const {saleCapacity,sellFuel}=module5
-const {badges,berries,crops,builds,HZ,campaign,nameOf,parcelsFor}=module2
-const {byId,effect,finish,held,ripe,yieldOf,growTicks,thirsty,batchFuel,sow,maxPower,used,reserved,stores,canCapacity,isPress,pressTank,storageStock,fuelWeight,at,ground,create}=module4
-const {assign,pollinator,route}=module8
+const module10=(()=>{
+const {produceLivestock}=module0
+const {finishMove}=module7
+const {recordFieldHarvest}=module8
+const {ownedParcels}=module4
+const {saleCapacity,sellFuel}=module6
+const {badges,berries,crops,builds,HZ,campaign,nameOf,parcelsFor}=module3
+const {byId,effect,finish,held,ripe,yieldOf,growTicks,thirsty,batchFuel,sow,maxPower,used,reserved,stores,canCapacity,isPress,pressTank,storageStock,fuelWeight,at,ground,create}=module5
+const {assign,pollinator,route}=module9
 
 // Leave room for the largest ripe pick. With a diverse granary, keeping
 // two of every crop can block deliveries, so protect the last one instead.
@@ -1440,7 +1551,7 @@ function grow(s){
       if(o.age>=berries[o.kind].ticks){o.fruit=true;o.age=0}
     }
     if(!isPress(o)&&o.timer&&!--o.timer){
-      if(o.kind==='pen'){o.manure=1;effect(s,o,'','ripe')}
+      if(o.kind==='pen'){o.manure=1;produceLivestock(o);effect(s,o,'','ripe')}
       if(o.kind==='compost'){o.soil++;effect(s,o,'+1 soil')}
     }
   }
@@ -1576,11 +1687,11 @@ return {tick,advance}
 })()
 
 // sim/snapshot.mjs
-const module10=(()=>{
-const {ownedParcels}=module3
-const {ground,inventory,waterNeed,thirsty,growTicks,ripe,byId}=module4
-const {pressState,pollinator}=module8
-const {berries,crops,jobs,parcelsFor}=module2
+const module11=(()=>{
+const {ownedParcels}=module4
+const {ground,inventory,waterNeed,thirsty,growTicks,ripe,byId}=module5
+const {pressState,pollinator}=module9
+const {berries,crops,jobs,parcelsFor}=module3
 
 function bounds(s,plots=ownedParcels(s)){
   return {left:Math.min(...plots.map(a=>a.x)),right:Math.max(...plots.map(a=>a.x+a.w)),
@@ -1615,7 +1726,7 @@ return {bounds,describe,snapshot,interpolate}
 })()
 
 // art/paint.mjs
-const module11=(()=>{
+const module12=(()=>{
 // Low-resolution drawing vocabulary. All coordinates refer to art pixels.
 const ink='#47353a'
 const wood='#884931'
@@ -1667,8 +1778,8 @@ return {ink,wood,cream,light,palettes,palette,rand,pen}
 })()
 
 // art/land.mjs
-const module12=(()=>{
-const {rand,cream,ink,wood}=module11
+const module13=(()=>{
+const {rand,cream,ink,wood}=module12
 const TW=32
 const TH=24
 function cloud(p,x,y,n){
@@ -1855,9 +1966,107 @@ function fringe(p,P,s,W,H,view,t){
 return {TW,TH,vista,tree,blossoms,fence,land,fringe}
 })()
 
+// art/pasture.mjs
+const module14=(()=>{
+const INK = '#2c2420';
+const COW_PATCHES = [[-0.30, -0.25, 0.24, 0.16, 0.2], [-0.14, -0.12, 0.17, 0.14, -0.2], [-0.52, 0.05, 0.16, 0.14, 0.3], [0.18, -0.04, 0.18, 0.15, -0.3]];
+const SHEEP_WOOL = [[-0.57, -0.08, 0.12, 0], [-0.36, 0.02, 0.21, 0], [-0.10, 0.04, 0.23, 0], [0.16, 0.03, 0.22, 0], [0.34, -0.01, 0.19, 0], [-0.40, -0.14, 0.20, 1], [-0.17, -0.23, 0.23, 1], [0.10, -0.24, 0.23, 1], [0.30, -0.17, 0.20, 1]];
+
+function paint(ctx, fill, stroke) { if (fill) { ctx.fillStyle = fill; ctx.fill(); } if (stroke) ctx.stroke(); }
+function ell(ctx, x, y, rx, ry, fill, stroke = true, rot = 0) { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2); paint(ctx, fill, stroke); }
+
+function box(ctx, x, y, w, h, r, fill, stroke = true) {
+  const k = Math.min(r, w * 0.5, h * 0.5), x2 = x + w, y2 = y + h;
+  ctx.beginPath(); ctx.moveTo(x + k, y);
+  ctx.arcTo(x2, y, x2, y2, k); ctx.arcTo(x2, y2, x, y2, k);
+  ctx.arcTo(x, y2, x, y, k); ctx.arcTo(x, y, x2, y, k); ctx.closePath();
+  paint(ctx, fill, stroke);
+}
+
+function puffs(ctx, pts, s, yOff, lw, hi, lo) {
+  ctx.lineWidth = lw * 2;
+  for (const [x, y, r] of pts) ell(ctx, x * s, y * s + yOff, r * s, r * s, 0, true);
+  ctx.lineWidth = lw;
+  for (const [x, y, r, top] of pts) ell(ctx, x * s, y * s + yOff, r * s, r * s, top ? hi : lo, false);
+}
+
+function drawLegs(ctx, s, bodyY, rest, stride, lA, lB, xs, nearCol, farCol, hoof) {
+  if (rest) { for (const [x, c] of [[xs[0] + 0.08, farCol], [xs[2] + 0.04, nearCol], [xs[3] - 0.04, nearCol]]) box(ctx, x * s, 0.38 * s, 0.23 * s, 0.13 * s, 0.06 * s, hoof || c); return; }
+  const w = (hoof ? 0.18 : 0.16) * s, h = 0.42 * s, st = stride * 0.12;
+  for (const [lx, dy, col] of [[xs[0] - st, -0.04 - lA * 0.06, farCol], [xs[1] + st, -0.04 - lB * 0.06, farCol], [xs[2] + st, -lB * 0.06, nearCol], [xs[3] - st, -lA * 0.06, nearCol]]) {
+    const x = lx * s - w * 0.5, y = (0.08 + dy) * s + bodyY;
+    box(ctx, x, y, w, h, w * 0.4, col, false);
+    if (hoof) box(ctx, x, y + h - 0.11 * s, w, 0.11 * s, w * 0.35, hoof, false);
+    box(ctx, x, y, w, h, w * 0.4, 0, true);
+  }
+}
+
+function drawCow(ctx, s, lw, rest, graze, p, bodyY, bob) {
+  const swish = Math.sin(p * 1.4) * 0.06 * s;
+  ctx.beginPath(); ctx.moveTo(-0.58 * s, -0.16 * s + bodyY); ctx.quadraticCurveTo(-0.74 * s, -0.02 * s + bodyY, -0.69 * s + swish, 0.14 * s + bodyY); ctx.stroke();
+  ell(ctx, -0.69 * s + swish, 0.16 * s + bodyY, 0.06 * s, 0.08 * s, '#3c322e');
+  const hx = (graze ? 0.65 : rest ? 0.56 : 0.58) * s, hy = (graze ? 0.13 : rest ? -0.07 : -0.23) * s + bodyY + bob;
+  ctx.beginPath(); ctx.moveTo(0.36 * s, -0.10 * s + bodyY); ctx.lineTo(hx, hy);
+  ctx.lineWidth = 0.28 * s + lw * 2; ctx.stroke();
+  ctx.strokeStyle = '#f6ecd8'; ctx.lineWidth = 0.28 * s; ctx.stroke(); ctx.strokeStyle = INK; ctx.lineWidth = lw;
+  box(ctx, -0.60 * s, -0.39 * s + bodyY, 1.22 * s, 0.62 * s, 0.22 * s, '#f6ecd8', false);
+  ctx.save(); ctx.clip(); ctx.fillStyle = '#e5d6b8'; ctx.fillRect(-0.62 * s, 0.10 * s + bodyY, 1.26 * s, 0.18 * s);
+  for (const [px, py, rx, ry, rot] of COW_PATCHES) ell(ctx, px * s, py * s + bodyY, rx * s, ry * s, '#3c322e', false, rot);
+  ctx.restore(); box(ctx, -0.60 * s, -0.39 * s + bodyY, 1.22 * s, 0.62 * s, 0.22 * s, 0, true);
+  ctx.save(); ctx.translate(hx, hy); ctx.rotate(graze ? 0.62 : rest ? 0.16 : 0.05);
+  ell(ctx, 0.04 * s, -0.15 * s, 0.12 * s, 0.055 * s, '#e2d2b4', true, -0.35);
+  for (const [x0, x1, tx] of [[-0.10, -0.03, -0.16], [0.04, 0.11, 0.14]]) {
+    ctx.beginPath(); ctx.moveTo(x0 * s, -0.15 * s); ctx.quadraticCurveTo(tx * s, -0.26 * s, tx * s, -0.30 * s);
+    ctx.lineTo(x1 * s, -0.16 * s); ctx.closePath(); paint(ctx, '#dfd0ae', true);
+  }
+  box(ctx, -0.20 * s, -0.17 * s, 0.37 * s, 0.32 * s, 0.12 * s, '#f6ecd8', false);
+  ctx.save(); ctx.clip(); ell(ctx, -0.10 * s, -0.12 * s, 0.16 * s, 0.13 * s, '#3c322e', false, -0.2); ctx.restore();
+  box(ctx, -0.20 * s, -0.17 * s, 0.37 * s, 0.32 * s, 0.12 * s, 0, true);
+  box(ctx, 0.08 * s, -0.04 * s, 0.23 * s, 0.22 * s, 0.09 * s, '#f0b3b3');
+  ell(ctx, 0.17 * s, 0.08 * s, 0.022 * s, 0.024 * s, '#8c4c52', false); ell(ctx, 0.24 * s, 0.07 * s, 0.022 * s, 0.024 * s, '#8c4c52', false);
+  ell(ctx, -0.16 * s, -0.09 * s, 0.13 * s, 0.06 * s, '#f6ecd8', true, 0.22); ell(ctx, -0.15 * s, -0.08 * s, 0.07 * s, 0.028 * s, '#eab0ae', false, 0.22);
+  if (rest) { ctx.beginPath(); ctx.arc(0.05 * s, -0.05 * s, 0.042 * s, 0.2, Math.PI - 0.2); ctx.stroke(); }
+  else ell(ctx, 0.04 * s, -0.05 * s, 0.036 * s, 0.038 * s, INK, false);
+  ctx.restore();
+}
+
+function drawSheep(ctx, s, lw, rest, graze, bodyY, bob) {
+  puffs(ctx, graze ? [...SHEEP_WOOL, [0.44, 0.03, 0.15, 1]] : SHEEP_WOOL, s, bodyY, lw, '#f7f2e6', '#e6ddcc');
+  ctx.strokeStyle = '#ddd2be';
+  for (const [cx, cy] of [[-0.20, -0.10], [0.06, -0.13]]) { ctx.beginPath(); ctx.arc(cx * s, cy * s + bodyY, 0.08 * s, 0.3, 2.3); ctx.stroke(); }
+  ctx.strokeStyle = INK; ctx.save();
+  ctx.translate((graze ? 0.63 : rest ? 0.52 : 0.55) * s, (graze ? 0.19 : rest ? 0.02 : -0.14) * s + bodyY + bob);
+  ctx.rotate(graze ? 0.55 : rest ? 0.14 : 0.12);
+  ell(ctx, 0.06 * s, -0.11 * s, 0.15 * s, 0.08 * s, '#2d2928', true, -0.35);
+  ell(ctx, 0.02 * s, 0.02 * s, 0.23 * s, 0.18 * s, '#3e3938', true, 0.14); ell(ctx, 0.17 * s, 0.06 * s, 0.065 * s, 0.055 * s, '#534c4b', false);
+  ell(ctx, -0.12 * s, -0.02 * s, 0.17 * s, 0.085 * s, '#3e3938', true, -0.45); ell(ctx, -0.11 * s, -0.01 * s, 0.10 * s, 0.04 * s, '#6e6260', false, -0.45);
+  puffs(ctx, [[-0.08, -0.15, 0.10, 1], [0.04, -0.16, 0.095, 1]], s, 0, lw, '#f7f2e6', '#e6ddcc');
+  if (rest) { ctx.strokeStyle = '#c8c0b4'; ctx.beginPath(); ctx.arc(0.10 * s, -0.02 * s, 0.042 * s, 0.2, Math.PI - 0.2); ctx.stroke(); }
+  else { ell(ctx, 0.10 * s, -0.02 * s, 0.042 * s, 0.042 * s, '#f5efe2', false); ell(ctx, 0.115 * s, -0.02 * s, 0.022 * s, 0.022 * s, '#1b1716', false); }
+  ctx.restore();
+}
+
+function drawPastureAnimal(ctx, species, cx, cy, scale, facing, pose, phase) {
+  if (!ctx) return;
+  const s = Math.max(4, Number(scale) || 14), p = Number.isFinite(phase) ? phase : 0;
+  const graze = pose === 'graze', rest = pose === 'rest', walk = !graze && !rest, isCow = species === 'cow';
+  const stride = walk ? Math.sin(p) : 0, lA = walk ? Math.max(0, Math.cos(p)) : 0, lB = walk ? Math.max(0, -Math.cos(p)) : 0;
+  const bodyY = walk ? -Math.abs(stride) * 0.04 * s : rest ? 0.23 * s + Math.sin(p * 0.5) * 0.012 * s : 0.03 * s;
+  const bob = graze ? Math.sin(p * 2) * 0.025 * s : walk ? stride * 0.02 * s : 0, lw = Math.max(1, s * 0.09);
+  ctx.save(); ctx.translate(cx, cy); if (facing === 'left') ctx.scale(-1, 1);
+  ctx.lineWidth = lw; ctx.strokeStyle = INK; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ell(ctx, 0, 0.50 * s, (rest ? 0.72 : 0.64) * s, 0.17 * s, 'rgba(30, 42, 24, 0.24)', false);
+  drawLegs(ctx, s, bodyY, rest, stride, lA, lB, isCow ? [-0.46, 0.22, -0.24, 0.42] : [-0.40, 0.18, -0.20, 0.36], isCow ? '#efe2c8' : '#3e3938', isCow ? '#d2c3a8' : '#292525', isCow ? '#39302c' : null);
+  if (isCow) drawCow(ctx, s, lw, rest, graze, p, bodyY, bob); else drawSheep(ctx, s, lw, rest, graze, bodyY, bob);
+  ctx.restore();
+}
+
+return {drawPastureAnimal}
+})()
+
 // art/produce.mjs
-const module13=(()=>{
-const {cream,ink,wood}=module11
+const module15=(()=>{
+const {cream,ink,wood}=module12
 const greens=['#24573d','#50982e','#acd743']
 function leaves(p,x,y,n=1){
   const {r,line,oval}=p
@@ -2123,11 +2332,13 @@ return {fruitColors,fruit,campaignPlant,bed,drop,icon}
 })()
 
 // art/village.mjs
-const module14=(()=>{
-const {ink,wood,cream,light}=module11
-const {fruit,icon,drop}=module13
-const {tree,fence,blossoms}=module12
-const {builds,berries}=module2
+const module16=(()=>{
+const {livestockPose}=module0
+const {drawPastureAnimal}=module14
+const {ink,wood,cream,light}=module12
+const {fruit,icon,drop}=module15
+const {tree,fence,blossoms}=module13
+const {builds,berries}=module3
 const roofs={
   home:['#933438','#d64632','#ff8045'],inn:['#88334d','#cc5370','#ff9388'],
   apiary:['#b65825','#f69e29','#ffd44e'],shop:['#21485d','#326988','#49aaa9'],
@@ -2389,7 +2600,17 @@ function structure(p,P,o,t,s){
       if(k==='seat'){box('#d98640',-15,-18,31,8);box('#ffb651',-16,-8,33,6)}
       else{r(ink,-14,-17,29);for(let i=0;i<4;i++)for(let j=0;j<6;j++)r(['#f45f55','#ffcd35','#45b094','#ed81ab'][i],-13+i*7+j/2,-16+j,6-j)}
       break
-    case 'pen':fence(p,-27,-10,48);woolly(p,t);fence(p,-27,3,16);if(o.manure)oval(wood,23,-1,5,3);break
+    case 'pen':{
+      fence(p,-27,-10,48)
+      if(o.species==='cow'||o.species==='sheep'){
+        const a=livestockPose(o,t,s?.reduceMotion)
+        oval('#aec66d',-6,0,21,6)
+        drawPastureAnimal(p.c,o.species,a.dx*.68,a.dy-7,o.species==='cow'?16:14,a.facing,a.pose,a.phase)
+        if(o.animalGoods)box(o.species==='cow'?'#c5e6ee':'#fff4c7',19,-10,6,7)
+      }else woolly(p,t)
+      fence(p,-27,3,16);if(o.manure)oval(wood,23,-1,5,3)
+      break
+    }
     case 'dig':oval(wood,0,-1,14,8);icon(p,'fossil',0,-6);break
     case 'hive':
       for(let i=0;i<5;i++)box(i%2?'#ffbd2d':'#ffe176',-12+i,-3-i*5,25-i*2,7)
@@ -2495,7 +2716,7 @@ return {structure,character}
 })()
 
 // art/farmhands.mjs
-const module15=(()=>{
+const module17=(()=>{
 // Original screen-upright pixel sprites. No simulation state is written here.
 const edge='#303242'
 const pale='#fff1ca'
@@ -2787,13 +3008,13 @@ return {residentArt,travelGait,residentSprite,utilitySprite,axialSprite}
 })()
 
 // art/parity.mjs
-const module16=(()=>{
+const module18=(()=>{
 // Independently drawn sprites for the reference-play campaign. This layer only reads render snapshots.
-const {rand}=module11
-const {TW,TH}=module12
-const {builds}=module2
-const {fruit}=module13
-const {residentSprite,utilitySprite,axialSprite,travelGait}=module15
+const {rand}=module12
+const {TW,TH}=module13
+const {builds}=module3
+const {fruit}=module15
+const {residentSprite,utilitySprite,axialSprite,travelGait}=module17
 
 const metal=['#273140','#4c5c72','#71869a','#a3b5c8','#d9dfe3']
 const colors={spray:'#73bbd4',pick:'#f0ce74',haul:'#a4ce7a',feed:'#f2b28a',muck:'#d69eb3',soil:'#b3cf9a',bee:'#e9c583'}
@@ -3094,15 +3315,15 @@ return {parityVista,parityFringe,parityLand,parityStructure,workerPose,parityWor
 })()
 
 // art/render.mjs
-const module17=(()=>{
-const {pen,palette,cream,ink}=module11
-const {TW,TH,vista,fringe,land}=module12
-const {structure,character}=module14
-const {parityVista,parityFringe,parityLand,parityStructure,parityWorker}=module16
-const {fruit,bed,icon}=module13
-const {residentArt}=module15
-const {builds,crops,berries,campaign}=module2
-const {interpolate}=module10
+const module19=(()=>{
+const {pen,palette,cream,ink}=module12
+const {TW,TH,vista,fringe,land}=module13
+const {structure,character}=module16
+const {parityVista,parityFringe,parityLand,parityStructure,parityWorker}=module18
+const {fruit,bed,icon}=module15
+const {residentArt}=module17
+const {builds,crops,berries,campaign}=module3
+const {interpolate}=module11
 const registry={vista,fringe,land,structure,fruit,bed,icon,palette,
   character:(p,w,t,animateIdle,direction)=>parityWorker(p,w,t,character,animateIdle,direction)}
 const referenceRegistry={...registry,vista:parityVista,fringe:parityFringe,land:parityLand,bed:(p,o,t)=>bed(p,o,t,true),
@@ -3273,6 +3494,7 @@ function cart(p,x,y,pose,width){
   }
 }
 function scene(p,art,P,s,v,ui,t,alpha,background,headings){
+  if(ui.reduceMotion)s={...s,reduceMotion:true}
   art.vista(p,P,v.W,v.H,v.horizon,t)
   p.move(v.x,v.y,()=>{
     if(background)p.c.drawImage(background,-v.x,-v.y)
@@ -3373,12 +3595,13 @@ return {registry,referenceRegistry,workerDirection,camera,worldToScreen,tileAt,d
 })()
 
 // ui/save.mjs
-const module18=(()=>{
-const {preview}=module6
-const {validParcels}=module3
-const {maps,builds,crops,parcelsFor,VERSION,jobs,HZ,priorities,berries,campaign,referenceJobs}=module2
-const {ground,byId,used,ripe,yieldOf,spaceOf,isPress}=module4
-const {advance}=module9
+const module20=(()=>{
+const {livestock,PRODUCT_CAPACITY}=module0
+const {preview}=module7
+const {validParcels}=module4
+const {maps,builds,crops,parcelsFor,VERSION,jobs,HZ,priorities,berries,campaign,referenceJobs}=module3
+const {ground,byId,used,ripe,yieldOf,spaceOf,isPress}=module5
+const {advance}=module10
 const slot=map=>'orchard-circuit.v1.'+map
 const CATCHUP=600
 function encode(farm,stamp,rate){
@@ -3426,6 +3649,7 @@ function decode(raw){
     check(known(builds,o.kind)&&o.kind!=='patch'&&!builds[o.kind].plot&&Number.isInteger(o.x)&&Number.isInteger(o.y)&&natural(o.build))
     const d=builds[o.kind]
     for(const k of ['timer','soil','manure','age','left','water'])if(k in o)check(natural(o[k]))
+    if('species' in o||'animalGoods' in o)check(o.kind==='pen'&&!o.build&&known(livestock,o.species)&&natural(o.animalGoods)&&o.animalGoods<=PRODUCT_CAPACITY)
     if('giant' in o)check(o.giant===true&&o.crop==='melon'&&!o.build&&o.left===1)
     if('cap' in o||'tune' in o)check(s.map==='glen'&&o.kind==='bed'&&!o.build)
     if('cap' in o)check([1,2].includes(o.cap)&&!o.crop&&(!o.sign||o.sign==='skip'))
@@ -3505,8 +3729,8 @@ return {slot,CATCHUP,encode,decode,catchUp,write}
 })()
 
 // ui/story.mjs
-const module19=(()=>{
-const {campaign}=module2
+const module21=(()=>{
+const {campaign}=module3
 
 function founderName(s){
  const name=s.workers?.[0]?.name
@@ -3526,11 +3750,11 @@ return {founderName,storyPages}
 })()
 
 // ui/tutorial.mjs
-const module20=(()=>{
-const {builds,campaign,nameOf,parcelsFor,referenceResidents}=module2
-const {ready}=module4
-const {locked,price}=module6
-const {founderName}=module19
+const module22=(()=>{
+const {builds,campaign,nameOf,parcelsFor,referenceResidents}=module3
+const {ready}=module5
+const {locked,price}=module7
+const {founderName}=module21
 
 function tutorialSteps(worker,seed,converter,parts,fuel){
  return [
@@ -3592,7 +3816,7 @@ function tutorialDeck(s){
    body:main?'Plant a berry bush you’ve unlocked, place a hive nearby, and add a Berry Bot in range to collect fruit for biofuel. Use the seed and building cards to check requirements.':'Put a skep within five tiles of your berry bushes. Pollination speeds up fruiting, and berry deliveries make fuel.'},
   {id:'fossils',title:'Turn fossils into a livestock pen',open:ready(s,'museum'),need:'Finish '+nameOf(s,'museum'),
    art:[['dig','Dig site'],['fossil','Three fossils'],['pen','Woolly pen']],
-   body:'Build a dig site and let the barn helper recover fossils. With three fossils you can add a pen. Feed the animal from your farm’s crop supply to start producing manure.'},
+   body:'Build a dig site and let the barn helper recover fossils. With three fossils you can add a pen. Feed the animal from your farm’s crop supply to make manure. Inspect an empty pen to adopt a cow for milk or a sheep for wool. Feeder Bots use stored crops. Sell goods from the pen card.'},
   {id:'compost',title:'Feed the soil',open:ready(s,'compost'),need:'Finish '+nameOf(s,'compost'),
    art:[['pen','Manure'],['compost',nameOf(s,'compost')],['soil','Fertilizer Bot']],
    body:'A pen makes manure when fed. It can go to the fertilizer facility, where it becomes rich soil. Place the fertilizer bot near the beds you want to enrich for bigger harvests.'},
@@ -3610,19 +3834,20 @@ return {tutorialSteps,homeBenefit,categoryLessons,tutorialDeck,unreadTutorials}
 })()
 
 // ui/view.mjs
-const module21=(()=>{
-const {residentArt}=module15
-const {seedingStatus}=module7
-const {ownedParcels,parcelChoices}=module3
-const {fuelFloor,fuelMinimum,fuelRate,saleCapacity}=module5
-const {storyPages,founderName}=module19
-const {categoryLessons,homeBenefit,tutorialDeck,unreadTutorials}=module20
-const {builds,crops,berries,parcelsFor,maps,badges,priorities,jobs,HZ,canVisit,campaign,routeMaps,seedKeys,nameOf,referenceJobs}=module2
-const {byId,ready,inventory,radius,maxPower,goalRequirements,waterNeed,thirsty,batchFuel,fuelWeight,growTicks,yieldOf,ripe,used,priceCharge,canCapacity}=module4
-const {available,price,harvestNeed,locked,upgradeCost,immovable}=module6
-const {describe}=module10
-const {pollinator,pressState}=module8
-const {drawIcon}=module17
+const module23=(()=>{
+const {livestock,adoptionCosts,PRODUCT_CAPACITY}=module0
+const {residentArt}=module17
+const {seedingStatus}=module8
+const {ownedParcels,parcelChoices}=module4
+const {fuelFloor,fuelMinimum,fuelRate,saleCapacity}=module6
+const {storyPages,founderName}=module21
+const {categoryLessons,homeBenefit,tutorialDeck,unreadTutorials}=module22
+const {builds,crops,berries,parcelsFor,maps,badges,priorities,jobs,HZ,canVisit,campaign,routeMaps,seedKeys,nameOf,referenceJobs}=module3
+const {byId,ready,inventory,radius,maxPower,goalRequirements,waterNeed,thirsty,batchFuel,fuelWeight,growTicks,yieldOf,ripe,used,priceCharge,canCapacity}=module5
+const {available,price,harvestNeed,locked,upgradeCost,immovable}=module7
+const {describe}=module11
+const {pollinator,pressState}=module9
+const {drawIcon}=module19
 
 const el=id=>document.getElementById(id)
 const escapeText=str=>String(str).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
@@ -3810,7 +4035,20 @@ function detail(s,v){
   }else if(o.stock)content=(campaign(s)?row('Shared crop stock',inventory(s).count):row('Storage',used(o)+' / '+d.storage))+button('inventory','Manage produce')
   else if(berries[o.kind])content=o.fruit?'Ripe · waiting for delivery':campaign(s)?'Growing · '+(pollinator(s,o)?'with bees':'no bees')+bar(o.age||0,berries[o.kind].ticks):pollinator(s,o)?'Bees visiting'+bar(o.age||0,berries[o.kind].ticks):'Blocked · place a hive within 5 tiles'
   else if(o.kind==='dig')content=o.left?o.left+' fossils left':'Spent · recycle this site'
-  else if(o.kind==='pen')content=o.manure?'Needs manure collection':o.timer?'Digesting':'Hungry · needs one stored crop'
+  else if(o.kind==='pen'){
+    const a=livestock[o.species],n=o.animalGoods??0
+    const status=n>=PRODUCT_CAPACITY?'Tray full · sell goods to resume feeding':o.timer?'Digesting':o.manure&&!a?'Waiting for Waste Bot':'Hungry · Feeder Bot brings one stored crop'
+    content=row('Care',status)
+    if(a){
+      content+=row(a.product,n+' / '+PRODUCT_CAPACITY+' · '+a.price+' parts each')
+      if(o.manure)content+='<p>Manure ready for the Waste Bot.</p>'
+      content+=button('sell-animal-goods',n?'Sell '+n+' '+a.product.toLowerCase()+' · +'+n*a.price+' parts':'No '+a.product.toLowerCase()+' to sell','','primary',!n)
+    }else{
+      const busy=o.timer||o.manure||s.workers.some(w=>w.job?.target===o.id||w.job?.source===o.id)
+      content+='<p>Keep your Woolly for manure, or turn this pen into a cow or sheep pasture. Choose once per pen.'+(busy?' Wait for feeding or manure collection to finish.':'')+'</p><div class="actions">'+
+        Object.entries(livestock).map(([key,a])=>button('adopt-animal:'+key,'Adopt '+a.name+' · '+adoptionCosts[key]+' parts','','',!!busy||s.parts<adoptionCosts[key])).join('')+'</div>'
+    }
+  }
   else if(o.kind==='compost')content=row(o.timer?'Composting':'Soil ready',o.soil+' / 6')
   else if(o.kind==='press'||o.kind==='converter')content=pressInfo(s)+(o.kind==='converter'?row('Inputs loaded',(o.bins?.length||0)+' / 3'):'')+' '+button('inventory','View stores')
   else if(d.role)content=workerInfo(s,s.workers.find(w=>w.home===o.id))
@@ -3819,7 +4057,7 @@ function detail(s,v){
     const err=immovable(s,o,k==='recycle')
     return button(k,k==='move'?'Move':'Recycle +'+Math.floor(d.cost/2),err,'',!!err)
   }).join('')+(v.cartReduced&&!immovable(s,o)?button('move-cart','Move by cart'):'')
-  return `<div class="sheet">${button('clear',svg('close'),'Close','close')}<h3>${art(o.crop||o.kind,30)}${crops[o.crop]?.name||nameOf(s,o.kind)}</h3><div>${content}</div>${'<div class="actions">'+controls+'</div>'}</div>`
+  return `<div class="sheet">${button('clear',svg('close'),'Close','close')}<h3>${art(o.crop||o.kind,30)}${o.species&&livestock[o.species]?livestock[o.species].name+' Pasture':crops[o.crop]?.name||nameOf(s,o.kind)}</h3><div>${content}</div>${'<div class="actions">'+controls+'</div>'}</div>`
 }
 function petControl(s){
   const pet=s.workers.find(w=>w.role==='pet')
@@ -3948,8 +4186,8 @@ return {el,escapeText,put,quest,seedInfo,refresh}
 })()
 
 // ui/input.mjs
-const module22=(()=>{
-const {tileAt}=module17
+const module24=(()=>{
+const {tileAt}=module19
 function bindField(canvas,view,getCamera,tap,canPaint,hover=()=>{},leave=()=>{}){
   const fingers=new Map()
   let start=null,drag='',gap=0,last
@@ -4029,7 +4267,7 @@ return {bindField}
 })()
 
 // ui/sound.mjs
-const module23=(()=>{
+const module25=(()=>{
 // Original synthesized cues. No samples, network requests, or simulation state.
 const score={
  on:[[523,0,.15,.028]],
@@ -4087,21 +4325,21 @@ return {orderSound,farmSound,silenceSound,enableSound,chime}
 })()
 
 // ui/main.mjs
-const module24=(()=>{
-const {immovable}=module6
-const {parcelChoices}=module3
-const {fuelMinimum,fuelRate,saleCapacity}=module5
-const {builds,crops,HZ,canVisit,campaign,routeMaps,parcelsFor,nameOf}=module2
-const {newFarm,at,byId,radius,ground}=module4
-const {act,available,preview}=module6
-const {advance}=module9
-const {snapshot}=module10
-const {renderer,camera,drawIcon,worldToScreen,movePose,cartProgress}=module17
-const {encode,decode,write,slot,catchUp}=module18
-const {refresh,el,put,seedInfo}=module21
-const {bindField}=module22
-const {categoryLessons,tutorialDeck,unreadTutorials}=module20
-const {chime,enableSound,silenceSound,orderSound,farmSound}=module23
+const module26=(()=>{
+const {immovable}=module7
+const {parcelChoices}=module4
+const {fuelMinimum,fuelRate,saleCapacity}=module6
+const {builds,crops,HZ,canVisit,campaign,routeMaps,parcelsFor,nameOf}=module3
+const {newFarm,at,byId,radius,ground}=module5
+const {act,available,preview}=module7
+const {advance}=module10
+const {snapshot}=module11
+const {renderer,camera,drawIcon,worldToScreen,movePose,cartProgress}=module19
+const {encode,decode,write,slot,catchUp}=module20
+const {refresh,el,put,seedInfo}=module23
+const {bindField}=module24
+const {categoryLessons,tutorialDeck,unreadTutorials}=module22
+const {chime,enableSound,silenceSound,orderSound,farmSound}=module25
 
 const canvas=el('world'),dialog=el('book')
 const reduceMotion=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')
@@ -4374,6 +4612,7 @@ function handle(action){
         center();save();openBook('');toast('New land opened!')
       }
       break
+    case 'adopt-animal':case 'sell-animal-goods':if(command({type,id:view.selected,key:k}))save();break
     case 'bot-toggle':if(command({type,id:Number(k)}))save();break
     case 'recycle':if(command({type,id:view.selected}))clear();break
     case 'forage':case 'tune':case 'sign':command({type,id:view.selected,key:k});break

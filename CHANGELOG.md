@@ -1,5 +1,10 @@
 # Orchard Circuit changelog
 
+## Cows and sheep on the farm
+- Inspect an idle Woolly Pen to adopt a cow or sheep, or keep your Woolly as-is. Animals wander, graze, and rest.
+- Feeder Bots bring crops. Cows produce milk and sheep produce wool; sell directly from each pen. A full tray pauses feeding until sold. Waste Bots can still collect manure for fertilizer.
+- Existing saves, Woolly Pens, and farm layouts are preserved.
+
 ## Move buildings without chasing an idle moment
 - Tap Move beside the camera controls, choose a building, preview a new spot, and confirm. You can now move Bramble’s Cottage and the starter Biofuel Converter without losing their contents. They still cannot be recycled.
 - Busy buildings reserve the destination until helpers finish their current jobs. Cancel a queued move any time before it starts. The queue survives save and reload.
