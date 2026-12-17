@@ -939,14 +939,34 @@ function available(s,key) {
   return locked(s,key)||funds(s,crops[key]?[crops[key].cost,0]:price(s,key))
 }
 function immovable(s,o,recycle=false) {
-  if(!o||o.kind==='mushroom'||builds[o.kind].fixed)return 'Permanent landmark'
-  if(o.build||held(s,o.id)||s.workers.some(w=>w.home===o.id&&w.job))return 'In use by a helper'
+  if(!o||o.kind==='mushroom'||(recycle&&builds[o.kind].fixed))return 'Permanent landmark'
+  if(o.build)return 'Finish construction first'
+  if(recycle&&s.pendingMove?.id===o.id)return 'Cancel the move first'
+  if(recycle&&moveBusy(s,o.id))return 'In use by a helper'
   if(recycle){
     if(o.kind==='tower'||builds[o.kind].who)return 'Permanent home or landmark'
     if(o.kind==='well'&&s.objects.filter(a=>a.kind==='well'&&!a.build).length<2)return 'Keep one working well'
     if(o.cap||o.crop||o.soil||o.manure||o.timer||o.bins?.length||o.fruit||(o.stock&&used(o)))return 'Empty it before recycling'
   }
   return ''
+}
+function moveBusy(s,id){
+  return held(s,id)||s.workers.some(w=>w.home===id&&w.job)
+}
+function moveReserved(s,x,y){
+  const p=s.pendingMove,o=p&&byId(s,p.id),d=o&&builds[o.kind]
+  return !!d&&x>=p.x&&x<p.x+d.w&&y>=p.y&&y<p.y+d.h
+}
+function finishMove(s){
+  const p=s.pendingMove
+  if(!p||moveBusy(s,p.id))return
+  delete s.pendingMove
+  if(!preview(s,{type:'move',...p}))moveNow(s,byId(s,p.id),p.x,p.y)
+}
+function moveNow(s,o,x,y){
+  const d=builds[o.kind]
+  s.objects=s.objects.filter(a=>a.kind!=='mushroom'||a.x<x||a.x>=x+d.w||a.y<y||a.y>=y+d.h)
+  Object.assign(o,{x,y})
 }
 function preview(s,a) {
   const {x,y,key,id,type}=a
@@ -962,6 +982,8 @@ function preview(s,a) {
   if(type==='move'){
     const o=byId(s,id), err=immovable(s,o)
     if(err)return err
+    if(s.pendingMove && (!a.checkPending||s.pendingMove.id!==id))return 'Finish or cancel the queued move first'
+    if(o.x===x&&o.y===y)return 'Choose a different spot'
     d=builds[o.kind]
   }else{
     if(!Object.hasOwn(builds,key)||!builds[key].tab)return 'Choose a building'
@@ -971,6 +993,7 @@ function preview(s,a) {
   }
   for(let i=x;i<x+d.w;i++)for(let j=y;j<y+d.h;j++){
     if(ground(s,i,j)!=='grass')return 'Choose open farmland'
+    if(type!=='move'&&moveReserved(s,i,j))return 'Reserved for a building move'
     const o=at(s,i,j)
     if(o&&!(type==='move'&&id===o.id)&&!(o.kind==='mushroom'&&!held(s,o.id)))return 'Space occupied'
   }
@@ -984,11 +1007,15 @@ function act(s,a) {
   if(['plant','build','move'].includes(type)){
     const err=preview(s,a)
     if(err)return err
-    if(type==='move'||type==='build'){
-      const d=builds[type==='move'?o.kind:key]
+    if(type==='move'){
+      if(moveBusy(s,id))s.pendingMove={id,x,y,cart:a.cart===true}
+      else moveNow(s,o,x,y)
+      return ''
+    }
+    if(type==='build'){
+      const d=builds[key]
       s.objects=s.objects.filter(a=>a.kind!=='mushroom'||a.x<x||a.x>=x+d.w||a.y<y||a.y>=y+d.h)
     }
-    if(type==='move'){Object.assign(o,{x,y});return ''}
     if(type==='plant'){
       const b=at(s,x,y)
       if(b.cap)act(s,{type:'forage',id:b.id})
@@ -1005,6 +1032,11 @@ function act(s,a) {
         }
       }else create(s,key,x,y)
     }
+    return ''
+  }
+  if(type==='cancel-move'){
+    if(!s.pendingMove)return 'No move queued'
+    delete s.pendingMove
     return ''
   }
   if(type==='rename'){
@@ -1111,7 +1143,8 @@ function act(s,a) {
   return 'Action unavailable'
 }
 
-return {harvestNeed,price,locked,available,immovable,preview,upgradeCost,act}
+
+return {harvestNeed,price,locked,available,immovable,finishMove,preview,upgradeCost,act}
 })()
 
 // sim/seeding.mjs
@@ -1159,7 +1192,7 @@ const nearest=(from,list)=>list.reduce((best,o)=>!best||distance(from,o)<distanc
 const order=['build','press','harvest','water','waste','feed','berry','soil']
 const plan=(kind,source,target,item,qty=1)=>({kind,source:source.id,target:target?.id||0,item:item||'',qty,picked:false,work:0})
 const inReach=(s,w,o)=>!w.bot||distance(byId(s,w.home),o)<=radius(w,s)
-const pollinator=(s,b)=>nearest(b,s.objects.filter(o=>o.kind==='hive'&&!o.build&&distance(o,b)<=5))
+const pollinator=(s,b,accept=()=>true)=>nearest(b,s.objects.filter(o=>o.kind==='hive'&&!o.build&&distance(o,b)<=5&&accept(o)))
 function pressState(s){
   if(s.timer)return 'Running'
   if(s.bins.length===3)return 'Full'
@@ -1167,13 +1200,15 @@ function pressState(s){
   return 'Idle'
 }
 function select(s,w,kind,claims) {
-  const local=o=>inReach(s,w,o)
-  const free=o=>!claims.some(j=>j.source===o.id||j.target===o.id)
-  const nodes=(key,fn=()=>true)=>s.objects.filter(o=>o.kind===key&&!o.build&&fn(o))
+  const open=o=>o.id!==s.pendingMove?.id
+  const local=o=>open(o)&&inReach(s,w,o)
+  const free=o=>open(o)&&!claims.some(j=>j.source===o.id||j.target===o.id)
+  const nodes=(key,fn=()=>true)=>s.objects.filter(o=>o.kind===key&&!o.build&&open(o)&&fn(o))
+  const openStores=()=>stores(s).filter(open)
   const pick=(key,fn)=>nearest(w,nodes(key,o=>local(o)&&free(o)&&fn(o)))
   const supply=(from,exclude=[],acceptBerries=true)=>{
     const sources=[]
-    for(const d of stores(s)){
+    for(const d of openStores()){
       const stock=storageStock(s,d)
       const available=k=>stock[k]-reserved(s,d.id,k)
       const key=Object.keys(stock).filter(k=>available(k)>0&&!exclude.includes(k)&&(acceptBerries||!berries[k])).sort((a,b)=>available(b)-available(a))[0]
@@ -1194,7 +1229,7 @@ function select(s,w,kind,claims) {
       }
       break
     case 'harvest': {
-      const space=stores(s).map(d=>({d,room:spaceOf(s,d)-used(d)-claims.reduce((n,j)=>n+(j.target===d.id?j.qty:0),0)}))
+      const space=openStores().map(d=>({d,room:spaceOf(s,d)-used(d)-claims.reduce((n,j)=>n+(j.target===d.id?j.qty:0),0)}))
       const canPick=b=>!b.build&&local(b)&&free(b)&&ripe(b,s)
       const ripeBeds=s.objects.filter(b=>(b.kind==='bed'||b.kind==='mushroom'&&w.bot)&&canPick(b))
       o=nearest(w,ripeBeds.filter(b=>space.some(a=>a.room>=yieldOf(b))))
@@ -1218,7 +1253,7 @@ function select(s,w,kind,claims) {
     case 'berry':
       o=pickFruit()
       if(o){
-        const t=campaign(s)?nearest(o,stores(s)):pollinator(s,o)
+        const t=campaign(s)?nearest(o,openStores()):pollinator(s,o,open)
         if(t)return plan(kind,o,t,o.kind)
       }
       break
@@ -1279,6 +1314,7 @@ function select(s,w,kind,claims) {
 function assign(s,w) {
   const claims=s.workers.map(a=>a.job).filter(Boolean)
   w.reason=w.role==='pet'?'':w.bot?'No work in range':w.role==='seed'?'Waiting for signed beds':'Waiting for work'
+  if(s.pendingMove?.id===w.home){w.reason='Finishing the building move';return}
   if(w.bot&&w.power===0){
     if(s.fuel<priceCharge(s)){w.reason='Waiting for fuel';return}
     s.fuel-=priceCharge(s)
@@ -1318,6 +1354,7 @@ return {inReach,pollinator,pressState,assign,route}
 
 // sim/engine.mjs
 const module9=(()=>{
+const {finishMove}=module6
 const {recordFieldHarvest}=module7
 const {ownedParcels}=module3
 const {saleCapacity,sellFuel}=module5
@@ -1499,9 +1536,9 @@ function advanceWorker(s,w){
   if(!j){
     if(w.role==='pet')return follow(s,w)
     // Pip steps out of the doorway while waiting for work.
-    if(w===s.workers[0]&&w.x>=1&&w.x<=3&&w.y===2){
-      w.x=Math.min(3,w.x+.5)
-      if(w.x===3)w.y=3
+    const home=w===s.workers[0]&&byId(s,w.home)
+    if(home&&w.y===home.y+builds[home.kind].h-1&&w.x>=home.x&&w.x<home.x+builds[home.kind].w){
+      if(ground(s,Math.round(w.x),w.y+1)==='grass')w.y++
     }
     return
   }
@@ -1524,6 +1561,7 @@ function tick(s){
   // Specialists get first refusal. Newly arrived residents start next tick.
   const workers=s.workers.slice().sort((a,b)=>Number(b.bot)-Number(a.bot)||Number(a.role==='all')-Number(b.role==='all'))
   for(const w of workers)advanceWorker(s,w)
+  finishMove(s)
   if(s.fuelAuto&&s.time%HZ===0&&saleCapacity(s)>0)sellFuel(s,'surplus')
   if(s.effects.length)s.effects=s.effects.filter(e=>s.time-e.time<9)
   for(const [name,,test] of badges)if(!s.awards.includes(name)&&test(s))s.awards.push(name)
@@ -1532,6 +1570,7 @@ function advance(s,ticks){
   for(let i=0;i<ticks;i++)tick(s)
   return s
 }
+
 
 return {tick,advance}
 })()
@@ -3335,6 +3374,7 @@ return {registry,referenceRegistry,workerDirection,camera,worldToScreen,tileAt,d
 
 // ui/save.mjs
 const module18=(()=>{
+const {preview}=module6
 const {validParcels}=module3
 const {maps,builds,crops,parcelsFor,VERSION,jobs,HZ,priorities,berries,campaign,referenceJobs}=module2
 const {ground,byId,used,ripe,yieldOf,spaceOf,isPress}=module4
@@ -3403,6 +3443,11 @@ function decode(raw){
     if(o.sign)check(o.sign==='skip'||known(crops,o.sign))
     if(d.storage&&!o.build)check(o.stock&&Object.entries(o.stock).every(([k,n])=>produce(s,k)&&natural(n))&&used(o)<=spaceOf(s,o))
   }
+  if('pendingMove' in s){
+    const p=s.pendingMove
+    check(p&&natural(p.id)&&Number.isInteger(p.x)&&Number.isInteger(p.y)&&typeof p.cart==='boolean')
+    check(!preview(s,{type:'move',...p,checkPending:true}))
+  }
   for(const key of ['home','press','well'])check(s.objects.some(o=>o.kind===key&&!o.build))
   check(s.workers.filter(w=>w.role==='pet').length<=1)
   const harvestBeds=new Set(),incoming=new Map()
@@ -3454,6 +3499,7 @@ function write(storage,farm,stamp,rate){
   decode(raw)
   storage.setItem(key,raw)
 }
+
 
 return {slot,CATCHUP,encode,decode,catchUp,write}
 })()
@@ -3721,14 +3767,22 @@ function refresh(s,v){
   put('quest',button('goals','<span><b>Farm goal</b> · '+goalText+progress+'</span>','Farm goal: '+goalText+progress,'goal-strip')+button(action,(key==='Land'?svg(key,29):art(key,34))+'<span><strong>'+heading+'</strong><small>'+task+'</small></span>'+svg('arrow',16)))
   put('press',`<div class="press-head"><b>${nameOf(s,'press')}</b><small>${pressState(s)}</small></div><div class="bins">${[0,1,2].map(i=>'<i>'+(s.bins[i]?art(s.bins[i],22):'+')+'</i>').join('')}${svg('arrow',16)}${art('fuel',21)}<b>${(campaign(s)||s.map==='steady')&&s.bins.length<3?(s.bins.length?batchFuel(s)+'+':'?'):batchFuel(s)}</b></div>${s.timer?bar((campaign(s)?18*HZ:16)-s.timer,campaign(s)?18*HZ:16):''}${button('fuel','Manage biofuel','Manage biofuel')}`)
   put('worker',button('crew','<i class="online"></i><b>'+escapeText(founderName(s))+'</b> '+escapeText(describe(s,s.workers[0]))+(s.workers.length>1?' · +'+(s.workers.length-1):''),'Helpers and priorities'))
-  put('zoom',button('zoomin',svg('plus'),'Zoom in')+button('center',svg('center'),'Fit farm')+button('zoomout',svg('minus'),'Zoom out')+button('rotate',svg('rotate',16)+'<span>90°</span>','Rotate farm left 90°','turn-view'))
+  put('zoom',button('zoomin',svg('plus'),'Zoom in')+button('center',svg('center'),'Fit farm')+button('zoomout',svg('minus'),'Zoom out')+button('rotate',svg('rotate',16)+'<span>90°</span>','Rotate farm left 90°','turn-view')+button('move-mode','Move','','turn-view'+(v.moveMode?' primary':'')))
   put('paused',v.pause?button('pause',svg('play')+' Paused · Resume'):v.focus?button('focus',svg('focus')+(campaign(s)?' ½ crop growth':' ¼ speed')):'')
   put('tabs',['Seeds','Build','Bots','Homes','Garden','Land','Look'].map(k=>button('tab:'+k,svg(k)+'<span>'+(k==='Look'?'Inspect':k)+'</span>','',v.tab===k?'active':'')).join(''))
   put('tray',catalog(s,v))
   const hint=v.move?'Choose new ground for this building':v.key?(crops[v.key]?(v.key==='melon'?'Plant 3 in a horizontal row · middle grows giant (+5)':seedInfo(s,v.key)):builds[v.key].info):'Select a tile to inspect · Drag open grass to pan'
   put('hint',`<span>${escapeText(hint)}</span>`)
-  put('detail',v.selected?detail(s,v):'')
+  put('detail',v.moveMode?moveSheet(s,v):v.selected?detail(s,v):'')
   if(v.book&&!(v.book==='fuel'&&document.activeElement?.id==='fuel-reserve-input'))put('book',book(s,v,inv))
+}
+function moveSheet(s,v){
+  const q=s.pendingMove,m=byId(s,q?.id||v.move),d=v.moveDraft
+  const name=m?escapeText(nameOf(s,m.kind)):'Move a building'
+  return '<div class="sheet">'+button('clear',svg('close'),'Close move mode','close')+
+    '<h3>'+name+'</h3><p role="status">'+(q?'Queued. Helpers finish the jobs they’ve started, then the cart moves it.':m?
+      (d?'New spot previewed. Confirm or tap another spot.':'Tap open ground to preview a new spot.'):'Tap a building to move it.')+'</p><div class="actions">'+
+    (q?button('cancel-move','Cancel queued move'):m?button('confirm-move','Confirm move','','primary',!d)+button('move-mode','Choose another building'):'')+'</div></div>'
 }
 function detail(s,v){
   const o=byId(s,v.selected)
@@ -3765,7 +3819,7 @@ function detail(s,v){
     const err=immovable(s,o,k==='recycle')
     return button(k,k==='move'?'Move':'Recycle +'+Math.floor(d.cost/2),err,'',!!err)
   }).join('')+(v.cartReduced&&!immovable(s,o)?button('move-cart','Move by cart'):'')
-  return `<div class="sheet">${button('clear',svg('close'),'Close','close')}<h3>${art(o.crop||o.kind,30)}${crops[o.crop]?.name||nameOf(s,o.kind)}</h3><div>${content}</div>${d.fixed?'':'<div class="actions">'+controls+'</div>'}</div>`
+  return `<div class="sheet">${button('clear',svg('close'),'Close','close')}<h3>${art(o.crop||o.kind,30)}${crops[o.crop]?.name||nameOf(s,o.kind)}</h3><div>${content}</div>${'<div class="actions">'+controls+'</div>'}</div>`
 }
 function petControl(s){
   const pet=s.workers.find(w=>w.role==='pet')
@@ -3886,7 +3940,7 @@ function book(s,v,inv){
   <h4>Crown melon</h4><p>At 65 produce, plant three melons side by side in a horizontal row. Each unripe middle grows a gold crown on the next tick and yields 10 instead of 5, even if a neighbor is picked first. Keep room in one store for the whole load.</p>
   <h4>Beyond crops</h4><p>Honey lodge unlocks berry bushes and hives. Put them within five tiles of each other for extra fuel. The Fossil hut opens dig sites. Spend three fossils on a pen, supply it with crops and build a composter. Helpers spread rich soil for bigger yields.</p>
   <h4>Copper Glen</h4><p>Every 15 seconds a mushroom can appear on a free, unsigned or exempt bed. Up to four grow at once. Inspect to gather one spore, or wait one flush for two. Planting gathers it too. Spend two spores on an empty bed to shorten growth or increase both yield and thirst. Tuning lasts through replanting.</p>
-  <h4>Controls</h4><p>Inspect structures to move or recycle them once idle and empty. Drag grass or right drag to pan. Scroll or pinch to zoom. Tap 90° to turn the map left; four turns return to the original view. Escape clears selection, Space pauses, F toggles Focus. Use the menu for goals, lighting, sound and saves.</p>`
+  <h4>Controls</h4><p>Tap Move, choose a building, preview a spot, and confirm. Busy buildings move once their active jobs finish. Recycling still has its own restrictions. Drag grass or right drag to pan. Scroll or pinch to zoom. Tap 90° to turn the map left; four turns return to the original view. Escape clears selection, Space pauses, F toggles Focus. Use the menu for goals, lighting, sound and saves.</p>`
   return button('close',svg('close'),'Close','close')+'<h2>'+title+'</h2>'+content+(['menu','tutorial'].includes(page)?'':'<div class="actions">'+button('menu','Farm menu')+'</div>')
 }
 
@@ -4034,6 +4088,7 @@ return {orderSound,farmSound,silenceSound,enableSound,chime}
 
 // ui/main.mjs
 const module24=(()=>{
+const {immovable}=module6
 const {parcelChoices}=module3
 const {fuelMinimum,fuelRate,saleCapacity}=module5
 const {builds,crops,HZ,canVisit,campaign,routeMaps,parcelsFor,nameOf}=module2
@@ -4074,7 +4129,7 @@ function center(){
   Object.assign(view,{zoom:1,panX:0,panY:0,hover:null})
 }
 function clear(){
-  Object.assign(view,{key:null,move:null,selected:null,hover:null})
+  Object.assign(view,{key:null,move:null,moveMode:false,moveDraft:null,forceCart:false,selected:null,hover:null})
 }
 function openBook(page){
   view.book=page
@@ -4170,20 +4225,40 @@ function choose(k){
   else view.key=k
   openBook('')
 }
+function animateMove(origin,from,to,force){
+  if(!origin||!from||(from.x===to.x&&from.y===to.y))return
+  if(force||view.alwaysCart||!reduceMotion?.matches){
+    const d=builds[origin.kind]
+    movingCarts.set(origin.id,{from,to,w:d.w,h:d.h,elapsed:0,duration:Math.min(3400,2250+Math.hypot(to.x-from.x,to.y-from.y)*60)})
+    toast('Moving '+nameOf(farm,origin.kind)+' by cart')
+  }else toast('Moved · Reduce Motion is on')
+}
+function startMove(o,force=false){
+  if(farm.pendingMove){clear();view.moveMode=true;return}
+  const error=immovable(farm,o)
+  if(error){toast(error);return}
+  clear();view.moveMode=true;view.move=o.id;view.forceCart=force
+}
+function confirmMove(){
+  const o=byId(farm,view.move),to=view.moveDraft
+  if(!o||!to)return
+  const from={x:o.x,y:o.y},force=view.forceCart
+  if(!command({type:'move',id:o.id,...to,cart:force}))return
+  clear()
+  if(farm.pendingMove){view.moveMode=true;toast('Move queued · waiting for helpers')}
+  else animateMove(o,from,to,force)
+  save()
+}
 function tap(t,quiet){
   const obj=at(farm,t.x,t.y)
-  if(view.move){
-    const origin=byId(farm,view.move)
-    const from=origin?{x:origin.x,y:origin.y}:null
-    if(command({type:'move',id:view.move,...t})){
-      if(from&&(from.x!==t.x||from.y!==t.y)){
-        if(view.forceCart||view.alwaysCart||!reduceMotion?.matches){
-          const d=builds[origin.kind]
-          movingCarts.set(view.move,{from,to:t,w:d.w,h:d.h,elapsed:0,duration:Math.min(3400,2250+Math.hypot(t.x-from.x,t.y-from.y)*60)})
-          toast('Moving '+nameOf(farm,origin.kind)+' by cart')
-        }else toast('Moved instantly · Reduce Motion is on')
-      }
-      view.forceCart=false;view.selected=null;view.move=null;save()
+  if(view.moveMode){
+    if(!quiet&&!farm.pendingMove){
+      if(view.move){
+        const error=preview(farm,{type:'move',id:view.move,...t})
+        if(error){view.moveDraft=null;toast(error)}
+        else view.moveDraft=t
+      }else if(obj)startMove(obj)
+      else toast('Tap a building to move it')
     }
   }else if(view.key&&crops[view.key]&&obj?.kind==='bed'&&!obj.crop){
     command({type:'plant',key:view.key,...t},quiet)
@@ -4286,7 +4361,10 @@ function handle(action){
     case 'export':download();break
     case 'import':upload();break
     case 'restore':restore();break
-    case 'move':case 'move-cart':view.move=view.selected;view.forceCart=type==='move-cart';view.selected=null;break
+    case 'move':case 'move-cart':startMove(byId(farm,view.selected),type==='move-cart');break
+    case 'move-mode':clear();view.moveMode=true;break
+    case 'confirm-move':confirmMove();break
+    case 'cancel-move':if(command({type:'cancel-move'})){clear();save();toast('Move canceled')}break
     case 'land-pick':view.landChoice=null;openBook('land-pick');break
     case 'land-choice':
       if(parcelChoices(farm).some(p=>p.id===k)){view.landChoice=k;openBook('land-pick')}
@@ -4414,10 +4492,15 @@ function overlay(now){
     const w=farm.workers.find(w=>w.bot&&w.home===o.id)
     if(w||o.kind==='hive')model.range={x:o.x,y:o.y,radius:w?radius(w,farm):5}
   }
-  if(view.hover){
-    const a={...view.hover,key,id:view.move,type:moving?'move':d?'build':'plant'}
+  const target=view.moveDraft||(farm.pendingMove&&view.moveMode?farm.pendingMove:view.hover)
+  if(target){
+    const a={...target,key,id:view.move,type:moving?'move':d?'build':'plant'}
     if(key||ground(farm,a.x,a.y)==='grass')model.hover={...a,w:d?.w||1,h:d?.h||1,valid:!key||!preview(farm,a)}
     if(d?.tab==='Bots'||key==='hive')model.range={x:a.x,y:a.y,radius:5}
+  }
+  if(farm.pendingMove&&view.moveMode){
+    const q=farm.pendingMove,m=byId(farm,q.id),def=m&&builds[m.kind]
+    if(def)model.hover={x:q.x,y:q.y,w:def.w,h:def.h,valid:true}
   }
   return model
 }
@@ -4446,7 +4529,15 @@ function loop(now){
   acc+=dt*HZ*rate()
   if(acc>=1){
     const old={total:farm.total,batches:farm.batches,land:farm.land,won:farm.won,records:{bots:farm.records.bots}}
+    const pending=farm.pendingMove,origin=byId(farm,pending?.id)
+    const from=origin&&{x:origin.x,y:origin.y}
     advance(farm,Math.floor(acc));acc%=1
+    if(pending&&!farm.pendingMove){
+      if(origin?.x===pending.x&&origin?.y===pending.y)animateMove(origin,from,pending,pending.cart)
+      else toast('Move canceled · destination no longer clear')
+      if(view.moveMode&&!view.move)clear()
+      save()
+    }
     if(view.sound)chime(farmSound(old,farm))
     if(farm.won&&!old.won)toast('Daystar lit!')
     update()
@@ -4470,6 +4561,7 @@ document.addEventListener('visibilitychange',()=>{
 })
 window.addEventListener('pagehide',()=>{if(!hiddenAt)save()})
 requestAnimationFrame(loop)
+
 
 return {}
 })()

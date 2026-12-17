@@ -1,5 +1,9 @@
 # Orchard Circuit changelog
 
+## Move buildings without chasing an idle moment
+- Tap Move beside the camera controls, choose a building, preview a new spot, and confirm. You can now move Bramble’s Cottage and the starter Biofuel Converter without losing their contents. They still cannot be recycled.
+- Busy buildings reserve the destination until helpers finish their current jobs. Cancel a queued move any time before it starts. The queue survives save and reload.
+
 ## Homes and helpers with their own style
 - Eight homes have individual rooflines and details, from Haiku’s turf burrow and Echo’s sawtooth workshop to Pinion’s clock loft and Splunk’s seed greenhouse. The map and home preview show the same building art.
 - Haiku hops, the fox trots, and the Water Bot rolls with a swaying tank in all four directions. Reduced motion skips those flourishes. Existing layouts, prices, and saves are unchanged.
