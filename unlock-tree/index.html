@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Orchard Circuit — Progression Tree</title>
+<style>
+:root{
+  --bg:#0d1310;--bg2:#141d18;--card:#17211b;--card2:#1c2821;
+  --ink:#f1e8d4;--muted:#a4b09e;--line:#2d3c32;--line2:#44594a;
+  --gold:#e2b55a;--gold2:#f6d992;--moss:#6fb174;--ember:#d6814f;
+  --serif:Georgia,'Iowan Old Style','Palatino Linotype',serif;
+  --sans:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;max-width:100%;overflow-x:clip;background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.4;-webkit-tap-highlight-color:transparent}
+body{
+  min-height:100vh;
+  background:
+    radial-gradient(ellipse 75% 45% at 50% 96%,rgba(226,181,90,.13),transparent 65%),
+    radial-gradient(circle at 12% 8%,rgba(111,177,116,.08),transparent 42%),
+    radial-gradient(circle at 88% 12%,rgba(214,129,79,.07),transparent 42%),
+    var(--bg);
+}
+.app{max-width:1180px;margin:0 auto;padding:12px 14px 20px;display:flex;flex-direction:column;gap:10px}
+.top{
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 14px;
+  padding:10px 14px;border:1px solid var(--line);border-radius:14px;
+  background:linear-gradient(180deg,rgba(28,40,33,.92),rgba(19,27,22,.96));
+  box-shadow:inset 0 1px 0 rgba(246,217,146,.08),0 8px 24px rgba(0,0,0,.32);
+}
+.brand h1{margin:0;font:700 1.18rem/1.15 var(--serif);letter-spacing:.03em;color:var(--gold2)}
+.brand p{margin:2px 0 0;font-size:.78rem;color:var(--muted)}
+.hud{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pill{
+  display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:999px;
+  background:rgba(13,19,16,.78);border:1px solid var(--line2);font-size:.82rem;color:var(--muted);
+}
+.pill.gold{border-color:rgba(226,181,90,.55);color:var(--gold2);background:rgba(226,181,90,.1)}
+.pill strong{font:700 1rem/1 var(--serif);color:var(--gold2)}
+.pill svg{width:15px;height:15px;color:var(--gold);flex:none}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid var(--gold2);outline-offset:3px}
+.btn-reset{
+  min-height:40px;padding:0 13px;border-radius:10px;border:1px solid var(--line2);
+  background:var(--card2);color:var(--ink);font-size:.82rem;font-weight:600;
+  transition:border-color .16s,background .16s;
+}
+.btn-reset:hover{border-color:var(--gold);background:#233229}
+.guide{
+  margin:0;padding:8px 12px;border-radius:10px;border:1px dashed rgba(226,181,90,.28);
+  background:rgba(23,33,27,.68);font-size:.8rem;color:#d6ccb7;
+}
+.guide b{color:var(--gold2);font-weight:600}
+.layout{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(300px,.85fr);gap:12px;align-items:start}
+
+/* Tree Stage */
+.tree-panel{
+  position:relative;border:1px solid var(--line);border-radius:18px;padding:14px 12px 16px;
+  background:
+    radial-gradient(ellipse 85% 32% at 50% 94%,rgba(226,181,90,.14),transparent 70%),
+    linear-gradient(180deg,#131b16,#101713 55%,#171d16);
+  box-shadow:inset 0 0 0 1px rgba(246,217,146,.05),0 14px 36px rgba(0,0,0,.38);
+  overflow:hidden;
+}
+.tree-panel::before{
+  content:"";position:absolute;inset:8px;border:1px solid rgba(226,181,90,.12);
+  border-radius:13px;pointer-events:none;
+}
+.tree{position:relative;z-index:1;display:flex;flex-direction:column;gap:0}
+.wires{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;z-index:0}
+.wire-glow{fill:none;stroke-linecap:round;opacity:0;transition:opacity .25s}
+.wire-line{fill:none;stroke-linecap:round;stroke:var(--line2);stroke-width:2;stroke-dasharray:4 5;opacity:.55;transition:stroke .22s,opacity .22s,stroke-width .22s}
+.wire-g.avail .wire-line{stroke:var(--c,var(--gold));stroke-width:2.4;stroke-dasharray:6 4;opacity:.9}
+.wire-g.avail .wire-glow{stroke:var(--c,var(--gold));stroke-width:6;opacity:.16}
+.wire-g.owned .wire-line{stroke:var(--gold);stroke-width:2.8;stroke-dasharray:none;opacity:1}
+.wire-g.owned .wire-glow{stroke:var(--c,var(--gold));stroke-width:8;opacity:.28}
+.wire-knot{fill:var(--bg2);stroke:var(--line2);stroke-width:1.4}
+.wire-g.avail .wire-knot{stroke:var(--c,var(--gold))}
+.wire-g.owned .wire-knot{fill:var(--gold2);stroke:var(--gold)}
+
+.heads,.stratum{
+  position:relative;z-index:2;
+  display:grid;grid-template-columns:24px repeat(4,minmax(0,1fr));gap:8px;align-items:center;
+}
+.heads{margin-bottom:6px;padding-bottom:6px;border-bottom:1px solid rgba(226,181,90,.16)}
+.bhead{text-align:center;min-width:0;padding:0 2px}
+.bhead .bname{
+  display:block;font:700 .79rem/1.15 var(--serif);letter-spacing:.03em;color:var(--ink);
+  overflow-wrap:anywhere;
+}
+.bhead .btag{display:block;font-size:.66rem;color:var(--c,var(--muted));letter-spacing:.04em;text-transform:uppercase;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.stratum{
+  padding:10px 0;
+  border-top:1px solid rgba(241,232,212,.06);
+}
+.stratum[data-row="4"]{border-top:0}
+.tnum{
+  font:700 .72rem/1 var(--serif);color:rgba(226,181,90,.75);letter-spacing:.06em;
+  text-align:center;user-select:none;
+}
+.cell{display:flex;justify-content:center;align-items:center;min-width:0}
+
+/* Node Medallions */
+.node{
+  position:relative;display:flex;flex-direction:column;align-items:center;gap:5px;
+  min-width:54px;min-height:54px;padding:4px;border:0;background:transparent;
+  color:var(--ink);text-align:center;max-width:100%;
+  transition:transform .16s ease;
+}
+.node:hover{transform:translateY(-2px)}
+.med{
+  position:relative;width:54px;height:54px;border-radius:50%;
+  display:grid;place-items:center;flex:none;
+  background:radial-gradient(circle at 35% 30%,#202c24,#111814);
+  border:2px solid var(--line2);
+  box-shadow:inset 0 0 0 3px rgba(13,19,16,.75),0 5px 14px rgba(0,0,0,.45);
+  transition:border-color .2s,box-shadow .2s,background .2s,opacity .2s;
+}
+.med::before{
+  content:"";position:absolute;inset:3px;border-radius:50%;
+  border:1px dashed rgba(241,232,212,.14);pointer-events:none;
+}
+.med svg.ico{width:26px;height:26px;stroke-width:1.7;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;opacity:.55;transition:opacity .2s,color .2s}
+.pip{
+  position:absolute;right:-3px;bottom:-3px;width:20px;height:20px;border-radius:50%;
+  display:grid;place-items:center;font-size:.62rem;font-weight:700;
+  background:#151d18;border:1.5px solid var(--line2);color:var(--muted);
+}
+.ntitle{
+  font-size:.7rem;line-height:1.15;color:var(--muted);max-width:108px;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+}
+
+/* Node Visual States */
+.node[data-state="locked"] .med{opacity:.72}
+.node[data-state="avail"] .med{
+  border-color:var(--c,var(--gold));
+  background:radial-gradient(circle at 35% 28%,#273429,#141d17);
+  box-shadow:inset 0 0 0 3px rgba(13,19,16,.65),0 0 0 3px rgba(226,181,90,.14),0 6px 16px rgba(0,0,0,.45);
+  animation:candle 2.6s ease-in-out infinite;
+}
+.node[data-state="avail"] .med svg.ico{color:var(--gold2);opacity:.95}
+.node[data-state="avail"] .pip{border-color:var(--gold);color:var(--gold2);background:#252014}
+.node[data-state="avail"] .ntitle{color:#e7ddc8}
+
+.node[data-state="need"] .med{
+  border-color:rgba(226,181,90,.42);
+  background:radial-gradient(circle at 35% 30%,#222b23,#131a15);
+}
+.node[data-state="need"] .med svg.ico{color:var(--c,var(--gold));opacity:.78}
+.node[data-state="need"] .pip{border-color:var(--ember);color:#f3b58e}
+.node[data-state="need"] .ntitle{color:#cbc2ae}
+
+.node[data-state="owned"] .med{
+  border-color:var(--c,var(--moss));
+  background:radial-gradient(circle at 35% 25%,color-mix(in srgb,var(--c,#6fb174) 34%,#1b261f),#141e18);
+  box-shadow:inset 0 0 0 2px rgba(246,217,146,.22),0 0 18px color-mix(in srgb,var(--c,#6fb174) 26%,transparent);
+}
+.node[data-state="owned"] .med::before{border-style:solid;border-color:rgba(246,217,146,.28)}
+.node[data-state="owned"] .med svg.ico{color:#fff7e6;opacity:1}
+.node[data-state="owned"] .pip{background:#233126;border-color:var(--gold);color:var(--gold2)}
+.node[data-state="owned"] .ntitle{color:var(--ink);font-weight:600}
+
+.node[data-state="done"] .med{
+  border-color:var(--gold);
+  background:radial-gradient(circle at 35% 25%,color-mix(in srgb,var(--c,#e2b55a) 42%,#2d2616),#1a1a12);
+  box-shadow:inset 0 0 0 2px rgba(246,217,146,.45),0 0 22px rgba(226,181,90,.34);
+}
+.node[data-state="done"] .med::before{border-style:solid;border-color:rgba(246,217,146,.55)}
+.node[data-state="done"] .med svg.ico{color:var(--gold2);opacity:1}
+.node[data-state="done"] .pip{background:var(--gold);border-color:#fff2cc;color:#1b1508}
+.node[data-state="done"] .ntitle{color:var(--gold2);font-weight:600}
+
+.node.sel .med{
+  box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--gold2),0 10px 22px rgba(0,0,0,.55);
+}
+
+/* Bottom-Center Orchard Circuit Root */
+.root-wrap{
+  position:relative;z-index:2;margin-top:26px;padding-top:4px;
+  display:flex;flex-direction:column;align-items:center;gap:4px;
+}
+.root-med{
+  width:68px;height:68px;border-radius:50%;display:grid;place-items:center;
+  background:radial-gradient(circle at 35% 28%,#332a1a,#171d16);
+  border:2px solid var(--gold);color:var(--gold2);
+  box-shadow:inset 0 0 0 3px rgba(15,21,18,.78),0 0 24px rgba(226,181,90,.22);
+  transition:box-shadow .25s,border-color .25s;
+}
+.root-med.cross{box-shadow:inset 0 0 0 3px rgba(15,21,18,.72),0 0 0 4px rgba(226,181,90,.2),0 0 30px rgba(226,181,90,.42)}
+.root-med svg{width:32px;height:32px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.root-label{font:700 .78rem/1.1 var(--serif);letter-spacing:.12em;text-transform:uppercase;color:var(--gold2)}
+.root-sub{font-size:.7rem;color:var(--muted);text-align:center}
+
+.legend{
+  position:relative;z-index:2;margin-top:10px;padding-top:8px;
+  border-top:1px solid rgba(241,232,212,.08);
+  display:flex;flex-wrap:wrap;justify-content:center;gap:6px 12px;font-size:.7rem;color:var(--muted);
+}
+.leg{display:inline-flex;align-items:center;gap:5px}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block;border:1.5px solid var(--line2)}
+.dot.av{border-color:var(--gold);background:rgba(226,181,90,.28)}
+.dot.ow{border-color:var(--moss);background:rgba(111,177,116,.55)}
+.dot.dn{border-color:var(--gold2);background:var(--gold)}
+
+/* Inspector Panel */
+.panel{
+  border:1px solid var(--line);border-radius:16px;padding:15px;
+  background:linear-gradient(180deg,var(--card2),var(--card));
+  box-shadow:inset 0 1px 0 rgba(246,217,146,.07),0 12px 30px rgba(0,0,0,.34);
+  display:flex;flex-direction:column;gap:12px;position:sticky;top:12px;
+}
+.p-head{display:flex;align-items:center;gap:11px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.p-ico{
+  width:46px;height:46px;border-radius:50%;flex:none;display:grid;place-items:center;
+  border:2px solid var(--c,var(--gold));background:rgba(13,19,16,.7);color:var(--gold2);
+}
+.p-ico svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.p-meta{min-width:0}
+.p-kicker{font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--c,var(--gold));font-weight:700}
+.p-title{margin:2px 0 0;font:700 1.12rem/1.2 var(--serif);color:var(--ink)}
+.badge{
+  display:inline-block;margin-top:5px;padding:2px 8px;border-radius:999px;font-size:.7rem;font-weight:700;
+  letter-spacing:.04em;text-transform:uppercase;border:1px solid var(--line2);color:var(--muted);background:rgba(13,19,16,.65);
+}
+.badge.avail{border-color:var(--gold);color:var(--gold2);background:rgba(226,181,90,.12)}
+.badge.owned{border-color:var(--moss);color:#b7e5ba;background:rgba(111,177,116,.14)}
+.badge.done{border-color:var(--gold2);color:#1a1509;background:var(--gold)}
+.badge.need{border-color:var(--ember);color:#f3ba95;background:rgba(214,129,79,.12)}
+
+.box{
+  padding:10px 11px;border-radius:11px;background:rgba(12,18,15,.58);border:1px solid rgba(68,89,74,.55);
+}
+.box h3{margin:0 0 6px;font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--gold)}
+.unlocks{margin:0;padding-left:16px;font-size:.86rem;color:var(--ink);display:flex;flex-direction:column;gap:3px}
+.req-line{margin:0;font-size:.84rem;color:#dcd3c0}
+.mile-row{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:4px}
+.reward{font-size:.74rem;font-weight:700;color:var(--gold2);white-space:nowrap}
+.acts{display:flex;flex-direction:column;gap:8px}
+.act{
+  min-height:46px;padding:10px 14px;border-radius:11px;border:1px solid transparent;
+  font-size:.88rem;font-weight:700;letter-spacing:.01em;transition:transform .12s,background .16s,border-color .16s;
+}
+.act:active:not(:disabled){transform:scale(.99)}
+.act-primary{background:linear-gradient(180deg,#e4b961,#c39239);color:#1a1408;border-color:#f6d992}
+.act-primary:hover:not(:disabled){background:linear-gradient(180deg,#efc876,#cfa046)}
+.act-mile{background:linear-gradient(180deg,#305239,#223c2a);color:var(--ink);border-color:#6fb174}
+.act-mile:hover:not(:disabled){background:linear-gradient(180deg,#396244,#294833)}
+.act:disabled{background:#1b241e;color:#6f7d71;border-color:#2a372e;cursor:not-allowed}
+.live{min-height:1.2em;font-size:.78rem;color:var(--gold2);margin:0}
+
+@keyframes candle{
+  0%,100%{box-shadow:inset 0 0 0 3px rgba(13,19,16,.65),0 0 0 2px rgba(226,181,90,.16),0 6px 16px rgba(0,0,0,.45)}
+  50%{box-shadow:inset 0 0 0 3px rgba(13,19,16,.65),0 0 0 5px rgba(226,181,90,.28),0 6px 20px rgba(226,181,90,.2)}
+}
+
+@media (max-width:879px){
+  .layout{grid-template-columns:1fr}
+  .panel{position:static}
+}
+@media (max-width:600px){
+  .app{padding:8px 8px 16px;gap:8px}
+  .top{padding:9px 10px}
+  .brand h1{font-size:1.02rem}
+  .brand p{font-size:.72rem}
+  .tree-panel{padding:10px 6px 12px;border-radius:14px}
+  .tree-panel::before{inset:5px}
+  .heads,.stratum{grid-template-columns:18px repeat(4,minmax(0,1fr));gap:4px}
+  .bhead .bname{font-size:.69rem}
+  .bhead .btag{display:none}
+  .stratum{padding:8px 0}
+  .node{min-width:48px;min-height:48px;padding:2px;gap:0}
+  .med{width:46px;height:46px}
+  .med svg.ico{width:22px;height:22px}
+  .pip{width:18px;height:18px;font-size:.58rem}
+  .ntitle{display:none}
+  .root-wrap{margin-top:20px}
+  .root-med{width:56px;height:56px}
+  .root-med svg{width:26px;height:26px}
+  .panel{padding:12px}
+}
+@media (prefers-reduced-motion:reduce){
+  *{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+}
+.back-to-tree{display:none} @media(max-width:760px){.back-to-tree{display:inline-flex;align-items:center;min-height:44px;color:#ead8a6;font-weight:700;font-size:13px;margin:-6px 0 7px}}
+.shared{border:1px solid #344738;border-radius:12px;margin:0 0 14px;padding:10px 12px;color:#e7e7d3;font-size:.9rem;background:#162019}.shared summary{cursor:pointer;min-height:24px;font-weight:650}.shared li{margin:.3em 0}.idea-box h3{color:#a9d9dd}[hidden]{display:none!important}</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <h1>Orchard Circuit</h1>
+      <p>Specialty unlock tree · design preview</p>
+    </div>
+    <div class="hud">
+      <div class="pill gold" aria-label="Pooled Marks balance">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.5 14.6 9.4 21.5 12l-6.9 2.6L12 21.5l-2.6-6.9L2.5 12l6.9-2.6z"/></svg>
+        <strong id="marks">0</strong><span>Marks</span>
+      </div>
+      <div class="pill"><span id="prog">0 / 16</span><span>Owned</span></div>
+      <button type="button" id="reset" class="btn-reset">Reset</button>
+    </div>
+  </header>
+
+  <p class="guide">
+    <b>Start at the bottom.</b> Pick any Tier I specialty free. Try completing milestones to earn Marks and climb the tree. After a Tier II milestone, spend 2 Marks to start another branch. Each Tier IV showcase also awards 2 Marks. This preview won’t change your game or saves.
+  </p>
+
+  <details class="shared"><summary>Shared starter tools, homes and buildings</summary>
+      <p>These stay outside the branches. Every specialty keeps a working three-crop biofuel loop.</p>
+      <ul><li>Bramble’s Cottage · Biofuel Converter · Plant Pot 1 × 1 · Water Well · Storage Unit</li><li>Wheat, Radish, Cabbage</li><li>Helpers: Haiku’s House · Echo’s Workshop · Pinion’s House · Sonnet’s Shop</li><li>Garden decorations unlocked by Sonnet’s Shop, including Poppies · Lantern · Picket · Honey oak · Bunting · Bench</li></ul>
+      <p>Tier placement and milestones are proposals. In a future opt-in mode, tier bundles would replace the existing crop and berry harvest-count gates rather than layering on top. Credits are called <b>parts</b>; parts and biofuel still buy and run equipment. The existing campaign and saves stay as they are.</p></details>
+  <main class="layout">
+    <section class="tree-panel" aria-label="Orchard Circuit Progression Tree">
+      <div class="tree" id="tree" tabindex="-1">
+        <svg class="wires" id="wires" aria-hidden="true"></svg>
+        <div class="heads" id="heads"></div>
+        <div id="strata"></div>
+        <div class="root-wrap">
+          <div class="root-med" id="rootMed" aria-hidden="true"></div>
+          <div class="root-label">Orchard Circuit</div>
+          <div class="root-sub" id="rootSub">Choose any Tier I specialty free</div>
+        </div>
+        <div class="legend" aria-hidden="true">
+          <span class="leg"><i class="dot"></i>Locked</span>
+          <span class="leg"><i class="dot av"></i>Available</span>
+          <span class="leg"><i class="dot ow"></i>Owned</span>
+          <span class="leg"><i class="dot dn"></i>Milestone Done</span>
+        </div>
+      </div>
+    </section>
+
+    <aside class="panel" id="details" tabindex="-1" aria-label="Selected Tier Details">
+      <a class="back-to-tree" href="#tree">↑ Back to the tree</a>
+      <div class="p-head">
+        <div class="p-ico" id="pIco" aria-hidden="true"></div>
+        <div class="p-meta">
+          <div class="p-kicker" id="pKick"></div>
+          <h2 class="p-title" id="pTitle"></h2>
+          <span class="badge" id="pBadge"></span>
+        </div>
+      </div>
+
+      <div class="box">
+        <h3>Existing in Orchard Circuit</h3>
+        <ul class="unlocks" id="pUnlocks"></ul></div>
+      <div class="box idea-box" id="pNewBox"><h3>New ideas · not built</h3><ul class="unlocks" id="pNew"></ul></div>
+      <div class="box" id="pContextBox"><h3>How it fits Orchard</h3><p class="req-line" id="pContext"></p>
+      </div>
+
+      <div class="box">
+        <h3>Prerequisite &amp; Cost</h3>
+        <p class="req-line" id="pReq"></p>
+      </div>
+
+      <div class="box">
+        <div class="mile-row">
+          <h3>Milestone</h3>
+          <span class="reward" id="pReward"></span>
+        </div>
+        <p class="req-line" id="pMile"></p>
+      </div>
+
+      <div class="acts">
+        <button type="button" id="unlock" class="act act-primary"></button>
+        <button type="button" id="milestone" class="act act-mile"></button>
+      </div>
+      <p class="live" id="live" role="status" aria-live="polite"></p>
+    </aside>
+  </main>
+</div>
+
+<script>
+const branches=[
+  {
+    "id": "field",
+    "name": "Field Crops",
+    "tag": "Grow crops; automate tending.",
+    "color": "#d9ac59",
+    "tiers": [
+      {
+        "title": "Market Garden",
+        "milestone": "Harvest 4 Wheat, 4 Radish, and 4 Cabbage.",
+        "unlocks": [
+          "Seeds: Leek, Carrot, Celery, Corn, Lettuce",
+          "Crop Patch 2 × 2 · Water Bot"
+        ],
+        "proposed": [],
+        "context": ""
+      },
+      {
+        "title": "Harvest Crew",
+        "milestone": "Have a Harvest Bot deliver 12 crops.",
+        "unlocks": [
+          "Seeds: Onion, Cauliflower, Potato, Pinto Beans, Tomato, Turnip, Green Peas, Pumpkin, Eggplant, Spinach",
+          "Crop Patch 3 × 3 · Harvest Bot · Biofuel Bot"
+        ],
+        "proposed": [],
+        "context": ""
+      },
+      {
+        "title": "Seed Library",
+        "milestone": "Use two signs and have Splunk replant six beds.",
+        "unlocks": [
+          "Seeds: Broccoli, Red Cabbage, Red Chili, Parsnip, Red Onion, Kidney Beans, Green Tomato, Oats, Garlic, Beetroot, Red Bell Pepper, Yellow Bell Pepper, Green Bell Pepper, Watermelon",
+          "Crop Patch 4 × 4 · Splunk’s House"
+        ],
+        "proposed": [],
+        "context": "Splunk replants signed beds. Echo’s Workshop, which upgrades bots, is shared."
+      },
+      {
+        "title": "Field Show",
+        "milestone": "Ship a mix of three advanced crops from one self-replanting field.",
+        "unlocks": [
+          "Seeds: Cucumber, Artichoke, Sweet Potato, Black Beans, Blue Grapes, Rhubarb, Red Grapes, Green Grapes, Zucchini, Kale, White Beetroot, Blue Corn, Green Chili, Purple Potato, White Pumpkin, Rutabaga, Red Corn, Yam"
+        ],
+        "proposed": [
+          "Seasonal order board: trade a mix of late crops for parts."
+        ],
+        "context": ""
+      }
+    ]
+  },
+  {
+    "id": "animal",
+    "name": "Livestock",
+    "tag": "Raise animals; sell milk and wool.",
+    "color": "#db9e80",
+    "tiers": [
+      {
+        "title": "Woolly Yard",
+        "milestone": "Feed a Woolly three times and take one load of manure to the facility.",
+        "unlocks": [
+          "Slate’s Barn · Dig site · Woolly pen",
+          "Fertilizer Facility"
+        ],
+        "proposed": [],
+        "context": "Today, Slate’s Barn and three fossils gate a Woolly Pen. A Livestock starter kit would include the first working pen and feed; additional pens would still need fossils. Basic crops remain available for feed."
+      },
+      {
+        "title": "Milk & Wool",
+        "milestone": "Sell four Milk and four Wool from your own pens.",
+        "unlocks": [
+          "Cow → Milk; Sheep → Wool",
+          "Feeder Bot · Waste Bot"
+        ],
+        "proposed": [],
+        "context": "In the current game, adopt a cow or sheep from an idle finished pen: 120 or 150 parts. This draft groups that decision here."
+      },
+      {
+        "title": "Pasture Workshop",
+        "milestone": "Make two cheeses and two yarn bundles.",
+        "unlocks": [
+          "Fertilizer Bot"
+        ],
+        "proposed": [
+          "Dairy churn: Milk → Cheese.",
+          "Wool spinner: Wool → Yarn."
+        ],
+        "context": ""
+      },
+      {
+        "title": "Pasture Show",
+        "milestone": "Fulfill a mixed cheese-and-yarn showcase order.",
+        "unlocks": [],
+        "proposed": [
+          "Pasture collection shed: move Milk and Wool out of full pen trays automatically.",
+          "Artisan livestock order: bundle Cheese and Yarn."
+        ],
+        "context": ""
+      }
+    ]
+  },
+  {
+    "id": "garden",
+    "name": "Berries & Bees",
+    "tag": "Grow berries; plan pollination.",
+    "color": "#b1cb88",
+    "tiers": [
+      {
+        "title": "Blueberry Patch",
+        "milestone": "Deliver six Blueberries to a Beehive.",
+        "unlocks": [
+          "Bushes: Blueberries",
+          "Forbic’s House · Beehive · Berry Bot"
+        ],
+        "proposed": [],
+        "context": "Today, the beehive receives berries to make biofuel. Honey as an item is a new idea, not a current beehive output. Starter kit would include one bush, hive, and collector."
+      },
+      {
+        "title": "Mixed Berry Beds",
+        "milestone": "Deliver 12 berries from three kinds of bush.",
+        "unlocks": [
+          "Bushes: Raspberries, Blackcurrant, Cranberries, Red gooseberries"
+        ],
+        "proposed": [
+          "Flower strips that boost nearby fruiting."
+        ],
+        "context": ""
+      },
+      {
+        "title": "Preserves Kitchen",
+        "milestone": "Make two jars of jam from different berries.",
+        "unlocks": [
+          "Bushes: Blackberries, Boysenberries, Strawberries, Cloudberries, Lingonberries, Redcurrant, Salmonberries"
+        ],
+        "proposed": [
+          "Preserves press: convert selected berries into Jam.",
+          "Honey extractor: collect Honey without replacing the existing biofuel hive."
+        ],
+        "context": ""
+      },
+      {
+        "title": "Pollinator Fair",
+        "milestone": "Complete a showcase with Jam, Honey, and a late-tier berry.",
+        "unlocks": [
+          "Bushes: Barberries, Huckleberries, Elderberries, Thimbleberries, Yellow raspberries, Honeyberries, Cape gooseberries"
+        ],
+        "proposed": [
+          "Pollinator order: bundle preserves and honey."
+        ],
+        "context": ""
+      }
+    ]
+  },
+  {
+    "id": "fish",
+    "name": "Fish Farming",
+    "tag": "New specialty: raise fish in ponds.",
+    "color": "#8fc9cb",
+    "tiers": [
+      {
+        "title": "Starter Pond",
+        "milestone": "Raise and deliver six mature Carp.",
+        "unlocks": [],
+        "proposed": [
+          "Small Pond, Carp, free first batch of fingerlings, feed tray and hand net."
+        ],
+        "context": "Aquaculture is not in Orchard Circuit today. Flower Swamp already has canals, but canals are terrain, not fish ponds. The pond is a placeable module on any farm."
+      },
+      {
+        "title": "Pond Network",
+        "milestone": "Sell eight fish across two species.",
+        "unlocks": [],
+        "proposed": [
+          "Second Pond, Tilapia, Pond Keeper’s House."
+        ],
+        "context": ""
+      },
+      {
+        "title": "Hatchery",
+        "milestone": "Raise a batch from your own breeding pair.",
+        "unlocks": [],
+        "proposed": [
+          "Hatchery, Trout, Fish Feeder Bot."
+        ],
+        "context": ""
+      },
+      {
+        "title": "Pond Showcase",
+        "milestone": "Sell a mixed order of Carp, Tilapia and Trout while retaining breeding stock.",
+        "unlocks": [],
+        "proposed": [
+          "Sorting Dock, Chilled Fish Crates, mixed-fish orders."
+        ],
+        "context": ""
+      }
+    ]
+  }
+];
+const ROMAN=['I','II','III','IV'];
+const FALLBACK_COLORS=['#d8a84e','#c97d56','#7cb06b','#68a5b5'];
+const ICONS={
+  wheat:'<path d="M12 21V6M12 17c-3 0-5-2-5-4.5 2.6 0 4.5 1.5 5 3.5M12 17c3 0 5-2 5-4.5-2.6 0-4.5 1.5-5 3.5M12 12.5c-2.8 0-4.5-1.8-4.5-4.2 2.4 0 4.1 1.4 4.5 3.2M12 12.5c2.8 0 4.5-1.8 4.5-4.2-2.4 0-4.1 1.4-4.5 3.2M12 8c-1.8-1-2.5-3-2-5 1.6 1 2.4 2.4 2 5M12 8c1.8-1 2.5-3 2-5-1.6 1-2.4 2.4-2 5"/>',
+  cow:'<path d="M6 7c-2-1-3-2.5-2.5-4 1.3 1 2.6 1.5 4.2 1.5h8.6c1.6 0 2.9-.5 4.2-1.5.5 1.5-.5 3-2.5 4l1.5 2.5c.3.6-.1 1.3-.8 1.3H17l-.8 6.2c-.2 1.7-1.7 3-3.4 3h-1.6c-1.7 0-3.2-1.3-3.4-3L7 10.8H5.3c-.7 0-1.1-.7-.8-1.3zM8 14.5h8"/><circle cx="9.5" cy="11" r=".9" fill="currentColor"/><circle cx="14.5" cy="11" r=".9" fill="currentColor"/><circle cx="10.2" cy="17.2" r=".7" fill="currentColor"/><circle cx="13.8" cy="17.2" r=".7" fill="currentColor"/>',
+  orchard:'<path d="M12 21v-8m-3 8h6M12 15l-2.5-2m2.5 1 2.5-2M7.5 14.5a3.8 3.8 0 0 1-.8-7.4 4.8 4.8 0 0 1 9.1-1A4 4 0 0 1 17 14.5z"/><circle cx="9.5" cy="9.2" r="1.1" fill="currentColor"/><circle cx="14.5" cy="8.5" r="1.1" fill="currentColor"/><circle cx="12.5" cy="11.8" r="1.1" fill="currentColor"/>',
+  fish:'<path d="M3.5 12c3-4.2 7.5-5.5 12.2-3.2L20.5 6v12l-4.8-2.8C11 17.5 6.5 16.2 3.5 12zM10.2 8.7c-1.3 2-1.3 4.6 0 6.6"/><circle cx="7.4" cy="11.4" r=".9" fill="currentColor"/>',
+  root:'<path d="M3.5 12 12 4.5 20.5 12M6 10.5V19h12v-8.5M10 19v-4.5a2 2 0 0 1 4 0V19M15.5 7.5V5h2v4M3 19h18"/>'
+};
+const ICON_ORDER=['wheat','cow','orchard','fish'];
+
+function iconKey(b,idx){
+  const s=(`${b.id||''} ${b.name||''} ${b.tag||''}`).toLowerCase();
+  if(/wheat|field|crop|grain|arable|tillage|harvest/.test(s))return'wheat';
+  if(/cow|cattle|dairy|livestock|pasture|barn|herd|ranch/.test(s))return'cow';
+  if(/orchard|tree|fruit|apple|grove|berry|cider/.test(s))return'orchard';
+  if(/fish|pond|water|aqua|angler|river|stream|lake/.test(s))return'fish';
+  return ICON_ORDER[idx%4];
+}
+function svgEl(markup,cls){
+  const s=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  s.setAttribute('viewBox','0 0 24 24');
+  if(cls)s.setAttribute('class',cls);
+  s.innerHTML=markup;
+  return s;
+}
+
+const state=new Map();
+const branchById=new Map();
+const btnMap=new Map();
+let marks=0;
+let sel={b:branches[0]?.id||'',t:1};
+
+function keyOf(bId,t){return `${bId}:${t}`}
+function initState(){
+  state.clear();
+  marks=0;
+  for(const b of branches){
+    for(let t=1;t<=4;t++)state.set(keyOf(b.id,t),{owned:false,done:false});
+  }
+  sel={b:branches[0]?.id||'',t:1};
+}
+function ownedCount(){
+  let n=0;
+  for(const v of state.values())if(v.owned)n++;
+  return n;
+}
+function hasAnyT2Done(){
+  for(const b of branches)if(state.get(keyOf(b.id,2))?.done)return true;
+  return false;
+}
+function evalNode(bId,t){
+  const cur=state.get(keyOf(bId,t));
+  const anyOwned=ownedCount()>0;
+  const crossOpen=hasAnyT2Done();
+  if(cur.owned){
+    return{
+      status:cur.done?'done':'owned',
+      prereqMet:true,cost:0,canUnlock:false,
+      canMilestone:!cur.done,
+      reqText:cur.done?'Unlocked and milestone completed.':'Owned. Complete this tier\'s milestone to advance.'
+    };
+  }
+  if(t===1){
+    if(!anyOwned){
+      return{
+        status:'avail',prereqMet:true,cost:0,canUnlock:true,canMilestone:false,
+        reqText:'Free starter choice. Pick any Tier I specialty to found your Orchard Circuit.'
+      };
+    }
+    if(!crossOpen){
+      return{
+        status:'locked',prereqMet:false,cost:2,canUnlock:false,canMilestone:false,
+        reqText:'Locked. Complete any branch\'s Tier II milestone, then spend 2 Marks to open this specialty.'
+      };
+    }
+    const ok=marks>=2;
+    return{
+      status:ok?'avail':'need',prereqMet:true,cost:2,canUnlock:ok,canMilestone:false,
+      reqText:`Cross-branch open (Tier II milestone reached). Costs 2 Marks${ok?'':' — need '+(2-marks)+' more'}.`
+    };
+  }
+  const prev=state.get(keyOf(bId,t-1));
+  const cost=t-1;
+  const b=branchById.get(bId);
+  const prevTitle=b.tiers[t-2]?.title||`Tier ${ROMAN[t-2]}`;
+  if(!prev.done){
+    return{
+      status:'locked',prereqMet:false,cost,canUnlock:false,canMilestone:false,
+      reqText:`Requires Tier ${ROMAN[t-2]} (${prevTitle}) milestone · Costs ${cost} Mark${cost>1?'s':''}.`
+    };
+  }
+  const ok=marks>=cost;
+  return{
+    status:ok?'avail':'need',prereqMet:true,cost,canUnlock:ok,canMilestone:false,
+    reqText:`Tier ${ROMAN[t-2]} milestone complete. Costs ${cost} Mark${cost>1?'s':''}${ok?'':' — need '+(cost-marks)+' more'}.`
+  };
+}
+
+const $=id=>document.getElementById(id);
+function buildTree(){
+  branchById.clear();
+  btnMap.clear();
+  const heads=$('heads');
+  const strata=$('strata');
+  heads.textContent='';
+  strata.textContent='';
+  $('rootMed').textContent='';
+  $('rootMed').appendChild(svgEl(ICONS.root));
+
+  const spacer=document.createElement('span');
+  spacer.setAttribute('aria-hidden','true');
+  heads.appendChild(spacer);
+
+  branches.forEach((b,i)=>{
+    const color=b.color||FALLBACK_COLORS[i%4];
+    branchById.set(b.id,{...b,_color:color,_icon:iconKey(b,i),_idx:i});
+    const h=document.createElement('div');
+    h.className='bhead';
+    h.style.setProperty('--c',color);
+    const n=document.createElement('span');
+    n.className='bname';
+    n.textContent=b.name;
+    const g=document.createElement('span');
+    g.className='btag';
+    g.textContent=b.tag||'';
+    h.append(n,g);
+    heads.appendChild(h);
+  });
+
+  for(let t=4;t>=1;t--){
+    const row=document.createElement('div');
+    row.className='stratum';
+    row.dataset.row=String(t);
+    const num=document.createElement('div');
+    num.className='tnum';
+    num.textContent=ROMAN[t-1];
+    num.setAttribute('aria-hidden','true');
+    row.appendChild(num);
+
+    branches.forEach((b,bi)=>{
+      const info=branchById.get(b.id);
+      const tierObj=b.tiers[t-1]||{title:`Tier ${t}`,unlocks:[],milestone:''};
+      const cell=document.createElement('div');
+      cell.className='cell';
+
+      const btn=document.createElement('button');
+      btn.type='button';
+      btn.className='node';
+      btn.dataset.branch=b.id;
+      btn.dataset.tier=String(t);
+      btn.style.setProperty('--c',info._color);
+
+      const med=document.createElement('span');
+      med.className='med';
+      med.appendChild(svgEl(ICONS[info._icon],'ico'));
+      const pip=document.createElement('span');
+      pip.className='pip';
+      pip.setAttribute('aria-hidden','true');
+      med.appendChild(pip);
+
+      const title=document.createElement('span');
+      title.className='ntitle';
+      title.textContent=tierObj.title;
+
+      btn.append(med,title);
+      btn.addEventListener('click',()=>{sel={b:b.id,t};render();if(matchMedia('(max-width: 760px)').matches){$('details').focus({preventScroll:true});$('details').scrollIntoView({block:'start',behavior:'instant'});}});
+      btn.addEventListener('keydown',e=>{
+        let nb=bi,nt=t;
+        if(e.key==='ArrowUp')nt=Math.min(4,t+1);
+        else if(e.key==='ArrowDown')nt=Math.max(1,t-1);
+        else if(e.key==='ArrowLeft')nb=Math.max(0,bi-1);
+        else if(e.key==='ArrowRight')nb=Math.min(branches.length-1,bi+1);
+        else return;
+        e.preventDefault();
+        const targetId=branches[nb].id;
+        sel={b:targetId,t:nt};
+        render();
+        btnMap.get(keyOf(targetId,nt))?.focus();
+      });
+
+      btnMap.set(keyOf(b.id,t),btn);
+      cell.appendChild(btn);
+      row.appendChild(cell);
+    });
+    strata.appendChild(row);
+  }
+}
+
+function drawWires(){
+  const tree=$('tree');
+  const svg=$('wires');
+  const rect=tree.getBoundingClientRect();
+  if(!rect.width||!rect.height)return;
+  svg.setAttribute('viewBox',`0 0 ${rect.width} ${rect.height}`);
+  svg.textContent='';
+
+  const centerOf=el=>{
+    const r=el.getBoundingClientRect();
+    return{x:r.left-rect.left+r.width/2,y:r.top-rect.top+r.height/2};
+  };
+  const rootPos=centerOf($('rootMed'));
+  const ns='http://www.w3.org/2000/svg';
+  const anyOwned=ownedCount()>0;
+  const crossOpen=hasAnyT2Done();
+
+  const addEdge=(d,mid,cls,color)=>{
+    const g=document.createElementNS(ns,'g');
+    g.setAttribute('class',`wire-g ${cls}`);
+    g.style.setProperty('--c',color);
+    const gl=document.createElementNS(ns,'path');
+    gl.setAttribute('class','wire-glow');
+    gl.setAttribute('d',d);
+    const ln=document.createElementNS(ns,'path');
+    ln.setAttribute('class','wire-line');
+    ln.setAttribute('d',d);
+    g.append(gl,ln);
+    if(mid){
+      const k=document.createElementNS(ns,'circle');
+      k.setAttribute('class','wire-knot');
+      k.setAttribute('cx',mid.x);
+      k.setAttribute('cy',mid.y);
+      k.setAttribute('r','2.7');
+      g.appendChild(k);
+    }
+    svg.appendChild(g);
+  };
+
+  branches.forEach(b=>{
+    const info=branchById.get(b.id);
+    const pts={};
+    for(let t=1;t<=4;t++){
+      const med=btnMap.get(keyOf(b.id,t))?.querySelector('.med');
+      if(med)pts[t]=centerOf(med);
+    }
+    if(pts[1]){
+      const p=pts[1];
+      const dy=rootPos.y-p.y;
+      const d=`M ${rootPos.x} ${rootPos.y} C ${rootPos.x} ${rootPos.y-dy*.62}, ${p.x} ${p.y+dy*.52}, ${p.x} ${p.y}`;
+      const s1=state.get(keyOf(b.id,1));
+      const cls=s1.owned?'owned':(!anyOwned||crossOpen?'avail':'locked');
+      addEdge(d,null,cls,info._color);
+    }
+    for(let t=1;t<=3;t++){
+      const a=pts[t],c=pts[t+1];
+      if(!a||!c)continue;
+      const d=`M ${a.x} ${a.y} L ${c.x} ${c.y}`;
+      const stA=state.get(keyOf(b.id,t));
+      const stC=state.get(keyOf(b.id,t+1));
+      const cls=stC.owned?'owned':(stA.done?'avail':'locked');
+      addEdge(d,{x:(a.x+c.x)/2,y:(a.y+c.y)/2},cls,info._color);
+    }
+  });
+}
+
+function render(msg){
+  $('marks').textContent=String(marks);
+  const owned=ownedCount();
+  $('prog').textContent=`${owned} / ${branches.length*4}`;
+  const crossOpen=hasAnyT2Done();
+  $('rootMed').classList.toggle('cross',crossOpen);
+  $('rootSub').textContent=!owned
+    ?'Choose any Tier I specialty free'
+    :(crossOpen?'Cross-branching open · 2 Marks per new specialty':'Complete any Tier II milestone to open another branch');
+
+  for(const b of branches){
+    for(let t=1;t<=4;t++){
+      const btn=btnMap.get(keyOf(b.id,t));
+      const ev=evalNode(b.id,t);
+      const isSel=sel.b===b.id&&sel.t===t;
+      btn.dataset.state=ev.status;
+      btn.classList.toggle('sel',isSel);
+      btn.setAttribute('aria-pressed',String(isSel));
+      const pip=btn.querySelector('.pip');
+      pip.textContent=ev.status==='done'?'★':ev.status==='owned'?'✓':ev.status==='avail'?(ev.cost===0?'✦':String(ev.cost)):ev.status==='need'?String(ev.cost):'·';
+      const title=b.tiers[t-1]?.title||'';
+      const labelState=ev.status==='done'?'Milestone complete':ev.status==='owned'?'Owned':ev.status==='avail'?'Available':ev.status==='need'?'Needs Marks':'Locked';
+      btn.setAttribute('aria-label',`${b.name} Tier ${ROMAN[t-1]}: ${title} (${labelState})`);
+    }
+  }
+
+  const info=branchById.get(sel.b);
+  if(info){
+    const t=sel.t;
+    const tierObj=info.tiers[t-1]||{title:'',unlocks:[],milestone:''};
+    const ev=evalNode(sel.b,t);
+    const pIco=$('pIco');
+    pIco.style.setProperty('--c',info._color);
+    pIco.textContent='';
+    pIco.appendChild(svgEl(ICONS[info._icon]));
+    const kick=$('pKick');
+    kick.style.setProperty('--c',info._color);
+    kick.textContent=`${info.name} · Tier ${ROMAN[t-1]}`;
+    $('pTitle').textContent=tierObj.title;
+
+    const badge=$('pBadge');
+    badge.className=`badge ${ev.status}`;
+    badge.textContent=ev.status==='done'?'Milestone Complete':ev.status==='owned'?'Owned':ev.status==='avail'?(ev.cost===0?'Available · Free Starter':`Available · ${ev.cost} Mark${ev.cost>1?'s':''}`):ev.status==='need'?`Needs ${ev.cost} Mark${ev.cost>1?'s':''}`:'Locked';
+
+    const ul=$('pUnlocks');
+    ul.textContent='';
+    const items=Array.isArray(tierObj.unlocks)?tierObj.unlocks:(tierObj.unlocks?[String(tierObj.unlocks)]:[]);
+    for(const item of items){
+      const li=document.createElement('li');
+      li.textContent=String(item);
+      ul.appendChild(li);
+    }
+
+
+    if(!items.length){const li=document.createElement('li');li.textContent='No existing unlocks in this tier.';ul.appendChild(li);}
+    const proposed=tierObj.proposed||[];
+    $('pNewBox').hidden=proposed.length===0;
+    $('pNew').replaceChildren(...proposed.map(item=>{const li=document.createElement('li');li.textContent=item;return li;}));
+    $('pContextBox').hidden=!tierObj.context;
+    $('pContext').textContent=tierObj.context||'';
+    $('pReq').textContent=ev.reqText;
+    $('pReward').textContent=t<4?`+${t} Mark${t>1?'s':''}`:'Showcase · +2 Marks';
+    $('pMile').textContent=typeof tierObj.milestone==='string'?tierObj.milestone:String(tierObj.milestone||'');
+
+    const uBtn=$('unlock');
+    uBtn.disabled=!ev.canUnlock;
+    if(ev.status==='owned'||ev.status==='done')uBtn.textContent='Already Unlocked';
+    else if(ev.canUnlock)uBtn.textContent=ev.cost===0?'Claim Free Starter':(t===1?'Open New Branch (2 Marks)':`Unlock Tier ${ROMAN[t-1]} (${ev.cost} Mark${ev.cost>1?'s':''})`);
+    else if(ev.prereqMet)uBtn.textContent=`Need ${ev.cost} Mark${ev.cost>1?'s':''}`;
+    else uBtn.textContent=t===1?'Locked · Needs any Tier II Milestone':`Locked · Needs Tier ${ROMAN[t-2]} Milestone`;
+
+    const mBtn=$('milestone');
+    mBtn.disabled=!ev.canMilestone;
+    if(ev.status==='done')mBtn.textContent='Milestone Completed';
+    else if(ev.canMilestone)mBtn.textContent=t<4?`Mark Milestone Complete (+${t} Mark${t>1?'s':''})`:'Complete Showcase (+2 Marks)';
+    else mBtn.textContent='Unlock Tier to Complete Milestone';
+  }
+  if(msg!==undefined)$('live').textContent=msg;
+  requestAnimationFrame(drawWires);
+}
+
+$('unlock').addEventListener('click',()=>{
+  const ev=evalNode(sel.b,sel.t);
+  if(!ev.canUnlock)return;
+  marks-=ev.cost;
+  state.get(keyOf(sel.b,sel.t)).owned=true;
+  const info=branchById.get(sel.b);
+  const title=info.tiers[sel.t-1]?.title||`Tier ${ROMAN[sel.t-1]}`;
+  render(`Unlocked ${title}${ev.cost?` for ${ev.cost} Mark${ev.cost>1?'s':''}`:' as your starter'}.`);
+});
+
+$('milestone').addEventListener('click',()=>{
+  const ev=evalNode(sel.b,sel.t);
+  if(!ev.canMilestone)return;
+  state.get(keyOf(sel.b,sel.t)).done=true;
+  const gain=sel.t<4?sel.t:2;
+  marks+=gain;
+  const extra=sel.t===4?' Showcase complete. Your farm can keep growing.':sel.t===2?' Cross-branching is now open!':'';
+  render(gain?`Milestone completed: +${gain} Mark${gain>1?'s':''}.${extra}`:'Tier IV showcase milestone completed!');
+});
+
+$('reset').addEventListener('click',()=>{
+  initState();
+  render('Progression tree reset to start.');
+});
+
+initState();
+buildTree();
+render('');
+if(typeof ResizeObserver!=='undefined')new ResizeObserver(()=>drawWires()).observe($('tree'));
+window.addEventListener('resize',drawWires);
+window.addEventListener('load',drawWires);
+</script>
+</body>
+</html>
