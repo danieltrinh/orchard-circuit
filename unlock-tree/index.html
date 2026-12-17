@@ -285,33 +285,44 @@ button:focus-visible{outline:2px solid var(--gold2);outline-offset:3px}
   *{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 }
 .back-to-tree{display:none} @media(max-width:760px){.back-to-tree{display:inline-flex;align-items:center;min-height:44px;color:#ead8a6;font-weight:700;font-size:13px;margin:-6px 0 7px}}
-.shared{border:1px solid #344738;border-radius:12px;margin:0 0 14px;padding:10px 12px;color:#e7e7d3;font-size:.9rem;background:#162019}.shared summary{cursor:pointer;min-height:24px;font-weight:650}.shared li{margin:.3em 0}.idea-box h3{color:#a9d9dd}[hidden]{display:none!important}</style>
+.shared{border:1px solid #344738;border-radius:12px;margin:0 0 14px;padding:10px 12px;color:#e7e7d3;font-size:.9rem;background:#162019}.shared summary{cursor:pointer;min-height:24px;font-weight:650}.shared li{margin:.3em 0}.idea-box h3{color:#a9d9dd}[hidden]{display:none!important}
+.tier-track{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0 0 14px}
+.tier-gate{border:1px solid #40503e;background:#1a261c;padding:8px 3px;border-radius:10px;color:#dfdfc9;text-align:center;min-height:61px}
+.tier-gate.ready{border-color:#dcaf58;color:#ffe0a1;background:#403217;cursor:pointer}.tier-gate.open{border-color:#698653;color:#dbeac1}.tier-gate:disabled{opacity:1}.tier-gate b,.tier-gate small{display:block}.tier-gate small{font-size:.68rem;margin-top:3px}
+.item-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:0 0 12px}
+.item-card{position:relative;min-width:0;min-height:96px;padding:8px 4px 6px;border:1px solid #41513d;border-radius:10px;background:#1b291e;color:#f0ebd2;text-align:center;cursor:pointer;overflow-wrap:anywhere}
+.item-card:hover,.item-card:focus-visible{border-color:#ead593;background:#283827}.item-card[data-owned=true]{border-color:#8cb16d;background:#243c27}.item-card[data-locked=true]{background:#171f1a;border-style:dashed}
+.item-icon{display:block;font-size:1.55rem;line-height:1.1;margin:2px auto 6px}.item-card b{font-size:.78rem;line-height:1.1;display:block}.item-card small{display:block;font-size:.65rem;color:#cdc3a4;margin-top:4px}
+.item-card .new-tag{display:block;color:#afdae1;font-size:.6rem;text-transform:uppercase;font-weight:700;letter-spacing:.07em;margin-bottom:3px}
+dialog{padding:17px;max-width:min(405px,calc(100% - 24px));width:100%;background:#1b271c;color:#f0ebd2;border:1px solid #82916b;border-radius:16px;box-shadow:0 24px 60px #0009}
+dialog::backdrop{background:#000a}.dialog-top{display:flex;align-items:center;justify-content:space-between}.dialog-top .item-icon{margin:0;font-size:2rem}dialog h2{margin:.5em 0 0}.act-mile{margin-top:9px}.p-head{margin-bottom:10px}.item-status{font-size:.78rem}
+@media(max-width:400px){.tier-track{gap:4px}.tier-gate small{font-size:.6rem}}
+</style>
 </head>
 <body>
 <div class="app">
   <header class="top">
     <div class="brand">
       <h1>Orchard Circuit</h1>
-      <p>Specialty unlock tree · design preview</p>
+      <p>Shared tiers · individual unlocks · design preview</p>
     </div>
     <div class="hud">
-      <div class="pill gold" aria-label="Pooled Marks balance">
+      <div class="pill gold" aria-label="Preview parts balance">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.5 14.6 9.4 21.5 12l-6.9 2.6L12 21.5l-2.6-6.9L2.5 12l6.9-2.6z"/></svg>
-        <strong id="marks">0</strong><span>Marks</span>
+        <strong id="parts">240</strong><span>Parts</span>
       </div>
-      <div class="pill"><span id="prog">0 / 16</span><span>Owned</span></div>
+      <div class="pill"><span id="prog">Tier I</span><span>open</span></div>
       <button type="button" id="reset" class="btn-reset">Reset</button>
     </div>
   </header>
 
-  <p class="guide">
-    <b>Start at the bottom.</b> Pick any Tier I specialty free. Try completing milestones to earn Marks and climb the tree. After a Tier II milestone, spend 2 Marks to start another branch. Each Tier IV showcase also awards 2 Marks. This preview won’t change your game or saves.
-  </p>
+  <p class="guide"><b>One tier opens for the whole farm.</b> Tap a circle to see its items. Buy them one by one with Parts, or earn them by finishing the listed job. Finish two jobs in a tier to open the next tier across all four categories. Preview actions and prices only; no game saves are used.</p>
+  <nav class="tier-track" id="tierTrack" aria-label="Farm-wide tier gates"></nav>
 
   <details class="shared"><summary>Shared starter tools, homes and buildings</summary>
       <p>These stay outside the branches. Every specialty keeps a working three-crop biofuel loop.</p>
       <ul><li>Bramble’s Cottage · Biofuel Converter · Plant Pot 1 × 1 · Water Well · Storage Unit</li><li>Wheat, Radish, Cabbage</li><li>Helpers: Haiku’s House · Echo’s Workshop · Pinion’s House · Sonnet’s Shop</li><li>Garden decorations unlocked by Sonnet’s Shop, including Poppies · Lantern · Picket · Honey oak · Bunting · Bench</li></ul>
-      <p>Tier placement and milestones are proposals. In a future opt-in mode, tier bundles would replace the existing crop and berry harvest-count gates rather than layering on top. Credits are called <b>parts</b>; parts and biofuel still buy and run equipment. The existing campaign and saves stay as they are.</p></details>
+      <p>Tier placement and milestones are proposals. In a future opt-in mode, individual tier unlocks would replace the existing crop and berry harvest-count gates rather than layering on top. Credits are called <b>parts</b>; parts and biofuel still buy and run equipment. The existing campaign and saves stay as they are.</p></details>
   <main class="layout">
     <section class="tree-panel" aria-label="Orchard Circuit Progression Tree">
       <div class="tree" id="tree" tabindex="-1">
@@ -321,13 +332,13 @@ button:focus-visible{outline:2px solid var(--gold2);outline-offset:3px}
         <div class="root-wrap">
           <div class="root-med" id="rootMed" aria-hidden="true"></div>
           <div class="root-label">Orchard Circuit</div>
-          <div class="root-sub" id="rootSub">Choose any Tier I specialty free</div>
+          <div class="root-sub" id="rootSub">Tier I is open in every category</div>
         </div>
         <div class="legend" aria-hidden="true">
           <span class="leg"><i class="dot"></i>Locked</span>
-          <span class="leg"><i class="dot av"></i>Available</span>
-          <span class="leg"><i class="dot ow"></i>Owned</span>
-          <span class="leg"><i class="dot dn"></i>Milestone Done</span>
+          <span class="leg"><i class="dot av"></i>Tier Open</span>
+          <span class="leg"><i class="dot ow"></i>Items Unlocked</span>
+          <span class="leg"><i class="dot dn"></i>Job Done</span>
         </div>
       </div>
     </section>
@@ -343,33 +354,21 @@ button:focus-visible{outline:2px solid var(--gold2);outline-offset:3px}
         </div>
       </div>
 
+      <div id="items" class="item-grid" aria-label="Items in selected category and tier"></div>
+      <div class="box" id="pContextBox"><h3>How it fits Orchard</h3><p class="req-line" id="pContext"></p></div>
       <div class="box">
-        <h3>Existing in Orchard Circuit</h3>
-        <ul class="unlocks" id="pUnlocks"></ul></div>
-      <div class="box idea-box" id="pNewBox"><h3>New ideas · not built</h3><ul class="unlocks" id="pNew"></ul></div>
-      <div class="box" id="pContextBox"><h3>How it fits Orchard</h3><p class="req-line" id="pContext"></p>
-      </div>
-
-      <div class="box">
-        <h3>Prerequisite &amp; Cost</h3>
-        <p class="req-line" id="pReq"></p>
-      </div>
-
-      <div class="box">
-        <div class="mile-row">
-          <h3>Milestone</h3>
-          <span class="reward" id="pReward"></span>
-        </div>
-        <p class="req-line" id="pMile"></p>
-      </div>
-
-      <div class="acts">
-        <button type="button" id="unlock" class="act act-primary"></button>
+        <div class="mile-row"><h3>Farm Job</h3><span class="reward">+120 Parts</span></div>
+        <p class="req-line" id="pJob"></p>
         <button type="button" id="milestone" class="act act-mile"></button>
       </div>
       <p class="live" id="live" role="status" aria-live="polite"></p>
     </aside>
   </main>
+  <dialog id="itemDialog" aria-labelledby="itemName">
+    <div class="dialog-top"><div id="itemIcon" class="item-icon" aria-hidden="true"></div><button type="button" id="itemClose" class="btn-reset" aria-label="Close item details">Close</button></div>
+    <h2 id="itemName"></h2><p id="itemType"></p><p id="itemInfo"></p>
+    <p id="itemGate" class="box"></p><button type="button" id="buy" class="act act-primary"></button>
+  </dialog>
 </div>
 
 <script>
@@ -382,44 +381,583 @@ const branches=[
     "tiers": [
       {
         "title": "Market Garden",
-        "milestone": "Harvest 4 Wheat, 4 Radish, and 4 Cabbage.",
-        "unlocks": [
-          "Seeds: Leek, Carrot, Celery, Corn, Lettuce",
-          "Crop Patch 2 × 2 · Water Bot"
+        "context": "",
+        "items": [
+          {
+            "name": "Leek",
+            "kind": "Crop",
+            "icon": "🌱",
+            "info": "Plant this crop in a growing bed.",
+            "proposed": false,
+            "method": "parts",
+            "id": "field-1-0",
+            "price": 15
+          },
+          {
+            "name": "Carrot",
+            "kind": "Crop",
+            "icon": "🥕",
+            "info": "Plant this crop in a growing bed.",
+            "proposed": false,
+            "method": "parts",
+            "id": "field-1-1",
+            "price": 15
+          },
+          {
+            "name": "Celery",
+            "kind": "Crop",
+            "icon": "🌱",
+            "info": "Plant this crop in a growing bed.",
+            "proposed": false,
+            "method": "parts",
+            "id": "field-1-2",
+            "price": 15
+          },
+          {
+            "name": "Corn",
+            "kind": "Crop",
+            "icon": "🌽",
+            "info": "Plant this crop in a growing bed.",
+            "proposed": false,
+            "method": "parts",
+            "id": "field-1-3",
+            "price": 15
+          },
+          {
+            "name": "Lettuce",
+            "kind": "Crop",
+            "icon": "🥬",
+            "info": "Plant this crop in a growing bed.",
+            "proposed": false,
+            "method": "parts",
+            "id": "field-1-4",
+            "price": 15
+          },
+          {
+            "name": "Crop Patch 2 × 2",
+            "kind": "Building",
+            "icon": "🛠️",
+            "info": "Creates 4 independent beds.",
+            "proposed": false,
+            "method": "parts",
+            "id": "field-1-5",
+            "price": 35
+          },
+          {
+            "name": "Water Bot",
+            "kind": "Bot",
+            "icon": "💧",
+            "info": "Waters nearby crops. Refills at a well.",
+            "proposed": false,
+            "method": "parts",
+            "id": "field-1-6",
+            "price": 35
+          }
         ],
-        "proposed": [],
-        "context": ""
+        "job": "Deliver 4 Wheat, 4 Radish, and 4 Cabbage."
       },
       {
         "title": "Harvest Crew",
-        "milestone": "Have a Harvest Bot deliver 12 crops.",
-        "unlocks": [
-          "Seeds: Onion, Cauliflower, Potato, Pinto Beans, Tomato, Turnip, Green Peas, Pumpkin, Eggplant, Spinach",
-          "Crop Patch 3 × 3 · Harvest Bot · Biofuel Bot"
+        "context": "",
+        "items": [
+          {
+            "name": "Onion",
+            "kind": "Crop",
+            "icon": "🧅",
+            "info": "Plant this crop in a growing bed.",
+            "proposed": false,
+            "method": "parts",
+            "id": "field-2-0",
+            "price": 25
+          },
+          {
+            "name": "Cauliflower",
+            "kind": "Crop",
+            "icon": "🌱",
+            "info": "Plant this crop in a growing bed.",
+            "proposed": false,
+            "method": "parts",
+            "id": "field-2-1",
+            "price": 25
+          },
+          {
+            "name": "Potato",
+            "kind": "Crop",
+            "icon": "🥔",
+            "info": "Plant this crop in a growing bed.",
+            "proposed": false,
+            "method": "parts",
+            "id": "field-2-2",
+            "price": 25
+          },
+          {
+            "name": "Pinto Beans",
+            "kind": "Crop",
+            "icon": "🫘",
+            "info": "Plant this crop in a growing bed.",
+            "proposed": false,
+            "method": "parts",
+            "id": "field-2-3",
+            "price": 25
+          },
+          {
+            "name": "Tomato",
+            "kind": "Crop",
+            "icon": "🍅",
+            "info": "Plant this crop in a growing bed.",
+            "proposed": false,
+            "method": "parts",
+            "id": "field-2-4",
+            "price": 25
+          },
+          {
+            "name": "Turnip",
+            "kind": "Crop",
+            "icon": "🌱",
+            "info": "Plant this crop in a growing bed.",
+            "proposed": false,
+            "method": "parts",
+            "id": "field-2-5",
+            "price": 25
+          },
+          {
+            "name": "Green Peas",
+            "kind": "Crop",
+            "icon": "🫘",
+            "info": "Plant this crop in a growing bed.",
+            "proposed": false,
+            "method": "parts",
+            "id": "field-2-6",
+            "price": 25
+          },
+          {
+            "name": "Pumpkin",
+            "kind": "Crop",
+            "icon": "🎃",
+            "info": "Plant this crop in a growing bed.",
+            "proposed": false,
+            "method": "parts",
+            "id": "field-2-7",
+            "price": 25
+          },
+          {
+            "name": "Eggplant",
+            "kind": "Crop",
+            "icon": "🍆",
+            "info": "Plant this crop in a growing bed.",
+            "proposed": false,
+            "method": "parts",
+            "id": "field-2-8",
+            "price": 25
+          },
+          {
+            "name": "Spinach",
+            "kind": "Crop",
+            "icon": "🌱",
+            "info": "Plant this crop in a growing bed.",
+            "proposed": false,
+            "method": "parts",
+            "id": "field-2-9",
+            "price": 25
+          },
+          {
+            "name": "Crop Patch 3 × 3",
+            "kind": "Building",
+            "icon": "🛠️",
+            "info": "Creates 9 independent beds.",
+            "proposed": false,
+            "method": "parts",
+            "id": "field-2-10",
+            "price": 60
+          },
+          {
+            "name": "Harvest Bot",
+            "kind": "Bot",
+            "icon": "🧺",
+            "info": "Picks ripe crops and carries them to storage.",
+            "proposed": false,
+            "method": "parts",
+            "id": "field-2-11",
+            "price": 60
+          },
+          {
+            "name": "Biofuel Bot",
+            "kind": "Bot",
+            "icon": "🔋",
+            "info": "Ferries produce from local stores to the press.",
+            "proposed": false,
+            "method": "parts",
+            "id": "field-2-12",
+            "price": 60
+          }
         ],
-        "proposed": [],
-        "context": ""
+        "job": "Deliver 12 crops; do it by hand or with a bot."
       },
       {
         "title": "Seed Library",
-        "milestone": "Use two signs and have Splunk replant six beds.",
-        "unlocks": [
-          "Seeds: Broccoli, Red Cabbage, Red Chili, Parsnip, Red Onion, Kidney Beans, Green Tomato, Oats, Garlic, Beetroot, Red Bell Pepper, Yellow Bell Pepper, Green Bell Pepper, Watermelon",
-          "Crop Patch 4 × 4 · Splunk’s House"
+        "context": "Splunk replants signed beds. Echo’s Workshop, which upgrades bots, is shared.",
+        "items": [
+          {
+            "name": "Broccoli",
+            "kind": "Crop",
+            "icon": "🥦",
+            "info": "Plant this crop in a growing bed.",
+            "proposed": false,
+            "method": "parts",
+            "id": "field-3-0",
+            "price": 40
+          },
+          {
+            "name": "Red Cabbage",
+            "kind": "Crop",
+            "icon": "🌱",
+            "info": "Plant this crop in a growing bed.",
+            "proposed": false,
+            "method": "parts",
+            "id": "field-3-1",
+            "price": 40
+          },
+          {
+            "name": "Red Chili",
+            "kind": "Crop",
+            "icon": "🌶️",
+            "info": "Plant this crop in a growing bed.",
+            "proposed": false,
+            "method": "parts",
+            "id": "field-3-2",
+            "price": 40
+          },
+          {
+            "name": "Parsnip",
+            "kind": "Crop",
+            "icon": "🌱",
+            "info": "Plant this crop in a growing bed.",
+            "proposed": false,
+            "method": "parts",
+            "id": "field-3-3",
+            "price": 40
+          },
+          {
+            "name": "Red Onion",
+            "kind": "Crop",
+            "icon": "🌱",
+            "info": "Plant this crop in a growing bed.",
+            "proposed": false,
+            "method": "parts",
+            "id": "field-3-4",
+            "price": 40
+          },
+          {
+            "name": "Kidney Beans",
+            "kind": "Crop",
+            "icon": "🫘",
+            "info": "Plant this crop in a growing bed.",
+            "proposed": false,
+            "method": "parts",
+            "id": "field-3-5",
+            "price": 40
+          },
+          {
+            "name": "Green Tomato",
+            "kind": "Crop",
+            "icon": "🌱",
+            "info": "Plant this crop in a growing bed.",
+            "proposed": false,
+            "method": "parts",
+            "id": "field-3-6",
+            "price": 40
+          },
+          {
+            "name": "Oats",
+            "kind": "Crop",
+            "icon": "🌱",
+            "info": "Plant this crop in a growing bed.",
+            "proposed": false,
+            "method": "parts",
+            "id": "field-3-7",
+            "price": 40
+          },
+          {
+            "name": "Garlic",
+            "kind": "Crop",
+            "icon": "🧄",
+            "info": "Plant this crop in a growing bed.",
+            "proposed": false,
+            "method": "parts",
+            "id": "field-3-8",
+            "price": 40
+          },
+          {
+            "name": "Beetroot",
+            "kind": "Crop",
+            "icon": "🌱",
+            "info": "Plant this crop in a growing bed.",
+            "proposed": false,
+            "method": "parts",
+            "id": "field-3-9",
+            "price": 40
+          },
+          {
+            "name": "Red Bell Pepper",
+            "kind": "Crop",
+            "icon": "🫑",
+            "info": "Plant this crop in a growing bed.",
+            "proposed": false,
+            "method": "parts",
+            "id": "field-3-10",
+            "price": 40
+          },
+          {
+            "name": "Yellow Bell Pepper",
+            "kind": "Crop",
+            "icon": "🫑",
+            "info": "Plant this crop in a growing bed.",
+            "proposed": false,
+            "method": "parts",
+            "id": "field-3-11",
+            "price": 40
+          },
+          {
+            "name": "Green Bell Pepper",
+            "kind": "Crop",
+            "icon": "🫑",
+            "info": "Plant this crop in a growing bed.",
+            "proposed": false,
+            "method": "parts",
+            "id": "field-3-12",
+            "price": 40
+          },
+          {
+            "name": "Watermelon",
+            "kind": "Crop",
+            "icon": "🍉",
+            "info": "Plant this crop in a growing bed.",
+            "proposed": false,
+            "method": "parts",
+            "id": "field-3-13",
+            "price": 40
+          },
+          {
+            "name": "Crop Patch 4 × 4",
+            "kind": "Building",
+            "icon": "🛠️",
+            "info": "Creates 16 independent beds.",
+            "proposed": false,
+            "method": "parts",
+            "id": "field-3-14",
+            "price": 90
+          },
+          {
+            "name": "Splunk’s House",
+            "kind": "Home",
+            "icon": "🏠",
+            "info": "Replants signed beds automatically. Set signs with Inspect.",
+            "proposed": false,
+            "method": "job",
+            "id": "field-3-15",
+            "price": 90,
+            "requiredJob": 2,
+            "requirement": "Deliver 12 crops; do it by hand or with a bot."
+          }
         ],
-        "proposed": [],
-        "context": "Splunk replants signed beds. Echo’s Workshop, which upgrades bots, is shared."
+        "job": "Harvest 12 from at least three crop varieties."
       },
       {
         "title": "Field Show",
-        "milestone": "Ship a mix of three advanced crops from one self-replanting field.",
-        "unlocks": [
-          "Seeds: Cucumber, Artichoke, Sweet Potato, Black Beans, Blue Grapes, Rhubarb, Red Grapes, Green Grapes, Zucchini, Kale, White Beetroot, Blue Corn, Green Chili, Purple Potato, White Pumpkin, Rutabaga, Red Corn, Yam"
+        "context": "",
+        "items": [
+          {
+            "name": "Cucumber",
+            "kind": "Crop",
+            "icon": "🥒",
+            "info": "Plant this crop in a growing bed.",
+            "proposed": false,
+            "method": "parts",
+            "id": "field-4-0",
+            "price": 60
+          },
+          {
+            "name": "Artichoke",
+            "kind": "Crop",
+            "icon": "🌱",
+            "info": "Plant this crop in a growing bed.",
+            "proposed": false,
+            "method": "parts",
+            "id": "field-4-1",
+            "price": 60
+          },
+          {
+            "name": "Sweet Potato",
+            "kind": "Crop",
+            "icon": "🌱",
+            "info": "Plant this crop in a growing bed.",
+            "proposed": false,
+            "method": "parts",
+            "id": "field-4-2",
+            "price": 60
+          },
+          {
+            "name": "Black Beans",
+            "kind": "Crop",
+            "icon": "🫘",
+            "info": "Plant this crop in a growing bed.",
+            "proposed": false,
+            "method": "parts",
+            "id": "field-4-3",
+            "price": 60
+          },
+          {
+            "name": "Blue Grapes",
+            "kind": "Crop",
+            "icon": "🍇",
+            "info": "Plant this crop in a growing bed.",
+            "proposed": false,
+            "method": "parts",
+            "id": "field-4-4",
+            "price": 60
+          },
+          {
+            "name": "Rhubarb",
+            "kind": "Crop",
+            "icon": "🌱",
+            "info": "Plant this crop in a growing bed.",
+            "proposed": false,
+            "method": "parts",
+            "id": "field-4-5",
+            "price": 60
+          },
+          {
+            "name": "Red Grapes",
+            "kind": "Crop",
+            "icon": "🍇",
+            "info": "Plant this crop in a growing bed.",
+            "proposed": false,
+            "method": "parts",
+            "id": "field-4-6",
+            "price": 60
+          },
+          {
+            "name": "Green Grapes",
+            "kind": "Crop",
+            "icon": "🍇",
+            "info": "Plant this crop in a growing bed.",
+            "proposed": false,
+            "method": "parts",
+            "id": "field-4-7",
+            "price": 60
+          },
+          {
+            "name": "Zucchini",
+            "kind": "Crop",
+            "icon": "🌱",
+            "info": "Plant this crop in a growing bed.",
+            "proposed": false,
+            "method": "parts",
+            "id": "field-4-8",
+            "price": 60
+          },
+          {
+            "name": "Kale",
+            "kind": "Crop",
+            "icon": "🌱",
+            "info": "Plant this crop in a growing bed.",
+            "proposed": false,
+            "method": "parts",
+            "id": "field-4-9",
+            "price": 60
+          },
+          {
+            "name": "White Beetroot",
+            "kind": "Crop",
+            "icon": "🌱",
+            "info": "Plant this crop in a growing bed.",
+            "proposed": false,
+            "method": "parts",
+            "id": "field-4-10",
+            "price": 60
+          },
+          {
+            "name": "Blue Corn",
+            "kind": "Crop",
+            "icon": "🌽",
+            "info": "Plant this crop in a growing bed.",
+            "proposed": false,
+            "method": "parts",
+            "id": "field-4-11",
+            "price": 60
+          },
+          {
+            "name": "Green Chili",
+            "kind": "Crop",
+            "icon": "🌶️",
+            "info": "Plant this crop in a growing bed.",
+            "proposed": false,
+            "method": "parts",
+            "id": "field-4-12",
+            "price": 60
+          },
+          {
+            "name": "Purple Potato",
+            "kind": "Crop",
+            "icon": "🌱",
+            "info": "Plant this crop in a growing bed.",
+            "proposed": false,
+            "method": "parts",
+            "id": "field-4-13",
+            "price": 60
+          },
+          {
+            "name": "White Pumpkin",
+            "kind": "Crop",
+            "icon": "🎃",
+            "info": "Plant this crop in a growing bed.",
+            "proposed": false,
+            "method": "parts",
+            "id": "field-4-14",
+            "price": 60
+          },
+          {
+            "name": "Rutabaga",
+            "kind": "Crop",
+            "icon": "🌱",
+            "info": "Plant this crop in a growing bed.",
+            "proposed": false,
+            "method": "parts",
+            "id": "field-4-15",
+            "price": 60
+          },
+          {
+            "name": "Red Corn",
+            "kind": "Crop",
+            "icon": "🌽",
+            "info": "Plant this crop in a growing bed.",
+            "proposed": false,
+            "method": "parts",
+            "id": "field-4-16",
+            "price": 60
+          },
+          {
+            "name": "Yam",
+            "kind": "Crop",
+            "icon": "🌱",
+            "info": "Plant this crop in a growing bed.",
+            "proposed": false,
+            "method": "parts",
+            "id": "field-4-17",
+            "price": 60
+          },
+          {
+            "name": "Seasonal Order Board",
+            "kind": "Building",
+            "icon": "🛠️",
+            "info": "Sell a mix of late crops as a single order.",
+            "proposed": true,
+            "method": "parts",
+            "id": "field-4-18",
+            "price": 120
+          }
         ],
-        "proposed": [
-          "Seasonal order board: trade a mix of late crops for parts."
-        ],
-        "context": ""
+        "job": "Ship three late crops in one harvest order."
       }
     ]
   },
@@ -431,45 +969,203 @@ const branches=[
     "tiers": [
       {
         "title": "Woolly Yard",
-        "milestone": "Feed a Woolly three times and take one load of manure to the facility.",
-        "unlocks": [
-          "Slate’s Barn · Dig site · Woolly pen",
-          "Fertilizer Facility"
+        "context": "Today, Slate’s Barn and three fossils gate a Woolly Pen. A Livestock starter kit would include the first working pen and feed; additional pens would still need fossils. Basic crops remain available for feed.",
+        "items": [
+          {
+            "name": "Slate’s Barn",
+            "kind": "Home",
+            "icon": "🏠",
+            "info": "Excavates dig sites. Unlocks woollies and compost.",
+            "proposed": false,
+            "method": "parts",
+            "id": "animal-1-0",
+            "price": 35
+          },
+          {
+            "name": "Dig site",
+            "kind": "Building",
+            "icon": "🛠️",
+            "info": "Nell uncovers up to 8 fossils here. Recycle spent sites.",
+            "proposed": false,
+            "method": "parts",
+            "id": "animal-1-1",
+            "price": 35
+          },
+          {
+            "name": "Woolly pen",
+            "kind": "Building",
+            "icon": "🛠️",
+            "info": "Trade 3 fossils for a Woolly Pen. Keep the manure loop, or inspect an idle pen to adopt a cow or sheep.",
+            "proposed": false,
+            "method": "parts",
+            "id": "animal-1-2",
+            "price": 35
+          },
+          {
+            "name": "Fertilizer Facility",
+            "kind": "Building",
+            "icon": "🛠️",
+            "info": "Receives manure and makes rich soil for permanent +1 yields.",
+            "proposed": false,
+            "method": "parts",
+            "id": "animal-1-3",
+            "price": 35
+          },
+          {
+            "name": "Woolly",
+            "kind": "Animal",
+            "icon": "🐑",
+            "info": "Makes manure for the Fertilizer Facility. Starts in the first Woolly Pen.",
+            "proposed": false,
+            "method": "parts",
+            "id": "animal-1-4",
+            "price": 35
+          }
         ],
-        "proposed": [],
-        "context": "Today, Slate’s Barn and three fossils gate a Woolly Pen. A Livestock starter kit would include the first working pen and feed; additional pens would still need fossils. Basic crops remain available for feed."
+        "job": "Feed a Woolly three times."
       },
       {
         "title": "Milk & Wool",
-        "milestone": "Sell four Milk and four Wool from your own pens.",
-        "unlocks": [
-          "Cow → Milk; Sheep → Wool",
-          "Feeder Bot · Waste Bot"
+        "context": "In the current game, adopt a cow or sheep from an idle finished pen: 120 or 150 parts. This draft groups that decision here.",
+        "items": [
+          {
+            "name": "Cow",
+            "kind": "Animal",
+            "icon": "🐄",
+            "info": "Produces Milk. Adopts into a finished idle Woolly Pen.",
+            "proposed": false,
+            "method": "job",
+            "id": "animal-2-0",
+            "price": 60,
+            "requiredJob": 1,
+            "requirement": "Feed a Woolly three times."
+          },
+          {
+            "name": "Sheep",
+            "kind": "Animal",
+            "icon": "🐑",
+            "info": "Produces Wool. Adopts into a finished idle Woolly Pen.",
+            "proposed": false,
+            "method": "job",
+            "id": "animal-2-1",
+            "price": 60,
+            "requiredJob": 1,
+            "requirement": "Feed a Woolly three times."
+          },
+          {
+            "name": "Feeder Bot",
+            "kind": "Bot",
+            "icon": "🥣",
+            "info": "Brings crops to hungry woollies.",
+            "proposed": false,
+            "method": "parts",
+            "id": "animal-2-2",
+            "price": 60
+          },
+          {
+            "name": "Waste Bot",
+            "kind": "Bot",
+            "icon": "🪣",
+            "info": "Takes manure to a composter.",
+            "proposed": false,
+            "method": "parts",
+            "id": "animal-2-3",
+            "price": 60
+          }
         ],
-        "proposed": [],
-        "context": "In the current game, adopt a cow or sheep from an idle finished pen: 120 or 150 parts. This draft groups that decision here."
+        "job": "Sell 4 Milk or 4 Wool."
       },
       {
         "title": "Pasture Workshop",
-        "milestone": "Make two cheeses and two yarn bundles.",
-        "unlocks": [
-          "Fertilizer Bot"
+        "context": "",
+        "items": [
+          {
+            "name": "Fertilizer Bot",
+            "kind": "Bot",
+            "icon": "🌿",
+            "info": "Carries compost to enrich nearby beds.",
+            "proposed": false,
+            "method": "job",
+            "id": "animal-3-0",
+            "price": 90,
+            "requiredJob": 2,
+            "requirement": "Sell 4 Milk or 4 Wool."
+          },
+          {
+            "name": "Dairy Churn",
+            "kind": "Building",
+            "icon": "🛠️",
+            "info": "Turn Milk into Cheese.",
+            "proposed": true,
+            "method": "parts",
+            "id": "animal-3-1",
+            "price": 90
+          },
+          {
+            "name": "Cheese",
+            "kind": "Good",
+            "icon": "🧀",
+            "info": "A new good made from Milk.",
+            "proposed": true,
+            "method": "job",
+            "id": "animal-3-2",
+            "price": 40,
+            "requiredJob": 2,
+            "requirement": "Sell 4 Milk or 4 Wool."
+          },
+          {
+            "name": "Wool Spinner",
+            "kind": "Building",
+            "icon": "🛠️",
+            "info": "Turn Wool into Yarn.",
+            "proposed": true,
+            "method": "parts",
+            "id": "animal-3-3",
+            "price": 90
+          },
+          {
+            "name": "Yarn",
+            "kind": "Good",
+            "icon": "🧶",
+            "info": "A new good spun from Wool.",
+            "proposed": true,
+            "method": "job",
+            "id": "animal-3-4",
+            "price": 40,
+            "requiredJob": 2,
+            "requirement": "Sell 4 Milk or 4 Wool."
+          }
         ],
-        "proposed": [
-          "Dairy churn: Milk → Cheese.",
-          "Wool spinner: Wool → Yarn."
-        ],
-        "context": ""
+        "job": "Collect four loads of manure or produce six animal goods."
       },
       {
         "title": "Pasture Show",
-        "milestone": "Fulfill a mixed cheese-and-yarn showcase order.",
-        "unlocks": [],
-        "proposed": [
-          "Pasture collection shed: move Milk and Wool out of full pen trays automatically.",
-          "Artisan livestock order: bundle Cheese and Yarn."
+        "context": "",
+        "items": [
+          {
+            "name": "Pasture Collection Shed",
+            "kind": "Building",
+            "icon": "🛠️",
+            "info": "Empty pen product trays automatically.",
+            "proposed": true,
+            "method": "parts",
+            "id": "animal-4-0",
+            "price": 120
+          },
+          {
+            "name": "Artisan Orders",
+            "kind": "Good",
+            "icon": "📦",
+            "info": "Sell Cheese and Yarn together.",
+            "proposed": true,
+            "method": "job",
+            "id": "animal-4-1",
+            "price": 60,
+            "requiredJob": 3,
+            "requirement": "Collect four loads of manure or produce six animal goods."
+          }
         ],
-        "context": ""
+        "job": "Ship a mixed order of milk and wool."
       }
     ]
   },
@@ -481,47 +1177,317 @@ const branches=[
     "tiers": [
       {
         "title": "Blueberry Patch",
-        "milestone": "Deliver six Blueberries to a Beehive.",
-        "unlocks": [
-          "Bushes: Blueberries",
-          "Forbic’s House · Beehive · Berry Bot"
+        "context": "Today, the beehive receives berries to make biofuel. Honey as an item is a new idea, not a current beehive output. Starter kit would include one bush, hive, and collector.",
+        "items": [
+          {
+            "name": "Blueberries",
+            "kind": "Berry",
+            "icon": "🫐",
+            "info": "A bush that produces berries for hive biofuel.",
+            "proposed": false,
+            "method": "parts",
+            "id": "garden-1-0",
+            "price": 15
+          },
+          {
+            "name": "Forbic’s House",
+            "kind": "Home",
+            "icon": "🏠",
+            "info": "Tends berries. Unlocks hives and berry bushes.",
+            "proposed": false,
+            "method": "parts",
+            "id": "garden-1-1",
+            "price": 35
+          },
+          {
+            "name": "Beehive",
+            "kind": "Building",
+            "icon": "🐝",
+            "info": "Pollinates bushes within 5 tiles. Receives berries for fuel.",
+            "proposed": false,
+            "method": "parts",
+            "id": "garden-1-2",
+            "price": 35
+          },
+          {
+            "name": "Berry Bot",
+            "kind": "Bot",
+            "icon": "🦾",
+            "info": "Delivers ripe berries to a hive.",
+            "proposed": false,
+            "method": "parts",
+            "id": "garden-1-3",
+            "price": 35
+          }
         ],
-        "proposed": [],
-        "context": "Today, the beehive receives berries to make biofuel. Honey as an item is a new idea, not a current beehive output. Starter kit would include one bush, hive, and collector."
+        "job": "Deliver six Blueberries to a hive."
       },
       {
         "title": "Mixed Berry Beds",
-        "milestone": "Deliver 12 berries from three kinds of bush.",
-        "unlocks": [
-          "Bushes: Raspberries, Blackcurrant, Cranberries, Red gooseberries"
+        "context": "",
+        "items": [
+          {
+            "name": "Raspberries",
+            "kind": "Berry",
+            "icon": "🫐",
+            "info": "A bush that produces berries for hive biofuel.",
+            "proposed": false,
+            "method": "parts",
+            "id": "garden-2-0",
+            "price": 25
+          },
+          {
+            "name": "Blackcurrant",
+            "kind": "Berry",
+            "icon": "🫐",
+            "info": "A bush that produces berries for hive biofuel.",
+            "proposed": false,
+            "method": "parts",
+            "id": "garden-2-1",
+            "price": 25
+          },
+          {
+            "name": "Cranberries",
+            "kind": "Berry",
+            "icon": "🫐",
+            "info": "A bush that produces berries for hive biofuel.",
+            "proposed": false,
+            "method": "parts",
+            "id": "garden-2-2",
+            "price": 25
+          },
+          {
+            "name": "Red gooseberries",
+            "kind": "Berry",
+            "icon": "🫐",
+            "info": "A bush that produces berries for hive biofuel.",
+            "proposed": false,
+            "method": "parts",
+            "id": "garden-2-3",
+            "price": 25
+          },
+          {
+            "name": "Flower Strip",
+            "kind": "Building",
+            "icon": "🛠️",
+            "info": "Boost nearby berries with a flower strip.",
+            "proposed": true,
+            "method": "parts",
+            "id": "garden-2-4",
+            "price": 60
+          }
         ],
-        "proposed": [
-          "Flower strips that boost nearby fruiting."
-        ],
-        "context": ""
+        "job": "Deliver 12 berries from at least two bush types."
       },
       {
         "title": "Preserves Kitchen",
-        "milestone": "Make two jars of jam from different berries.",
-        "unlocks": [
-          "Bushes: Blackberries, Boysenberries, Strawberries, Cloudberries, Lingonberries, Redcurrant, Salmonberries"
+        "context": "",
+        "items": [
+          {
+            "name": "Blackberries",
+            "kind": "Berry",
+            "icon": "🫐",
+            "info": "A bush that produces berries for hive biofuel.",
+            "proposed": false,
+            "method": "parts",
+            "id": "garden-3-0",
+            "price": 40
+          },
+          {
+            "name": "Boysenberries",
+            "kind": "Berry",
+            "icon": "🫐",
+            "info": "A bush that produces berries for hive biofuel.",
+            "proposed": false,
+            "method": "parts",
+            "id": "garden-3-1",
+            "price": 40
+          },
+          {
+            "name": "Strawberries",
+            "kind": "Berry",
+            "icon": "🍓",
+            "info": "A bush that produces berries for hive biofuel.",
+            "proposed": false,
+            "method": "parts",
+            "id": "garden-3-2",
+            "price": 40
+          },
+          {
+            "name": "Cloudberries",
+            "kind": "Berry",
+            "icon": "🫐",
+            "info": "A bush that produces berries for hive biofuel.",
+            "proposed": false,
+            "method": "parts",
+            "id": "garden-3-3",
+            "price": 40
+          },
+          {
+            "name": "Lingonberries",
+            "kind": "Berry",
+            "icon": "🫐",
+            "info": "A bush that produces berries for hive biofuel.",
+            "proposed": false,
+            "method": "parts",
+            "id": "garden-3-4",
+            "price": 40
+          },
+          {
+            "name": "Redcurrant",
+            "kind": "Berry",
+            "icon": "🫐",
+            "info": "A bush that produces berries for hive biofuel.",
+            "proposed": false,
+            "method": "parts",
+            "id": "garden-3-5",
+            "price": 40
+          },
+          {
+            "name": "Salmonberries",
+            "kind": "Berry",
+            "icon": "🫐",
+            "info": "A bush that produces berries for hive biofuel.",
+            "proposed": false,
+            "method": "parts",
+            "id": "garden-3-6",
+            "price": 40
+          },
+          {
+            "name": "Preserves Press",
+            "kind": "Building",
+            "icon": "🛠️",
+            "info": "Turn berries into Jam.",
+            "proposed": true,
+            "method": "parts",
+            "id": "garden-3-7",
+            "price": 90
+          },
+          {
+            "name": "Jam",
+            "kind": "Good",
+            "icon": "🫙",
+            "info": "A new good made from berries.",
+            "proposed": true,
+            "method": "job",
+            "id": "garden-3-8",
+            "price": 40,
+            "requiredJob": 2,
+            "requirement": "Deliver 12 berries from at least two bush types."
+          },
+          {
+            "name": "Honey Extractor",
+            "kind": "Building",
+            "icon": "🛠️",
+            "info": "Collect Honey without changing the biofuel hive.",
+            "proposed": true,
+            "method": "parts",
+            "id": "garden-3-9",
+            "price": 90
+          },
+          {
+            "name": "Honey",
+            "kind": "Good",
+            "icon": "🍯",
+            "info": "A new good, not a current beehive output.",
+            "proposed": true,
+            "method": "job",
+            "id": "garden-3-10",
+            "price": 40,
+            "requiredJob": 2,
+            "requirement": "Deliver 12 berries from at least two bush types."
+          }
         ],
-        "proposed": [
-          "Preserves press: convert selected berries into Jam.",
-          "Honey extractor: collect Honey without replacing the existing biofuel hive."
-        ],
-        "context": ""
+        "job": "Deliver 18 berries from at least three types."
       },
       {
         "title": "Pollinator Fair",
-        "milestone": "Complete a showcase with Jam, Honey, and a late-tier berry.",
-        "unlocks": [
-          "Bushes: Barberries, Huckleberries, Elderberries, Thimbleberries, Yellow raspberries, Honeyberries, Cape gooseberries"
+        "context": "",
+        "items": [
+          {
+            "name": "Barberries",
+            "kind": "Berry",
+            "icon": "🫐",
+            "info": "A bush that produces berries for hive biofuel.",
+            "proposed": false,
+            "method": "parts",
+            "id": "garden-4-0",
+            "price": 60
+          },
+          {
+            "name": "Huckleberries",
+            "kind": "Berry",
+            "icon": "🫐",
+            "info": "A bush that produces berries for hive biofuel.",
+            "proposed": false,
+            "method": "parts",
+            "id": "garden-4-1",
+            "price": 60
+          },
+          {
+            "name": "Elderberries",
+            "kind": "Berry",
+            "icon": "🫐",
+            "info": "A bush that produces berries for hive biofuel.",
+            "proposed": false,
+            "method": "parts",
+            "id": "garden-4-2",
+            "price": 60
+          },
+          {
+            "name": "Thimbleberries",
+            "kind": "Berry",
+            "icon": "🫐",
+            "info": "A bush that produces berries for hive biofuel.",
+            "proposed": false,
+            "method": "parts",
+            "id": "garden-4-3",
+            "price": 60
+          },
+          {
+            "name": "Yellow raspberries",
+            "kind": "Berry",
+            "icon": "🫐",
+            "info": "A bush that produces berries for hive biofuel.",
+            "proposed": false,
+            "method": "parts",
+            "id": "garden-4-4",
+            "price": 60
+          },
+          {
+            "name": "Honeyberries",
+            "kind": "Berry",
+            "icon": "🫐",
+            "info": "A bush that produces berries for hive biofuel.",
+            "proposed": false,
+            "method": "parts",
+            "id": "garden-4-5",
+            "price": 60
+          },
+          {
+            "name": "Cape gooseberries",
+            "kind": "Berry",
+            "icon": "🫐",
+            "info": "A bush that produces berries for hive biofuel.",
+            "proposed": false,
+            "method": "parts",
+            "id": "garden-4-6",
+            "price": 60
+          },
+          {
+            "name": "Pollinator Order",
+            "kind": "Good",
+            "icon": "📦",
+            "info": "Sell Jam and Honey alongside specialty berries.",
+            "proposed": true,
+            "method": "job",
+            "id": "garden-4-7",
+            "price": 60,
+            "requiredJob": 3,
+            "requirement": "Deliver 18 berries from at least three types."
+          }
         ],
-        "proposed": [
-          "Pollinator order: bundle preserves and honey."
-        ],
-        "context": ""
+        "job": "Deliver a mixed basket of late-tier berries."
       }
     ]
   },
@@ -533,39 +1499,135 @@ const branches=[
     "tiers": [
       {
         "title": "Starter Pond",
-        "milestone": "Raise and deliver six mature Carp.",
-        "unlocks": [],
-        "proposed": [
-          "Small Pond, Carp, free first batch of fingerlings, feed tray and hand net."
+        "context": "Aquaculture is not in Orchard Circuit today. Flower Swamp already has canals, but canals are terrain, not fish ponds. The pond is a placeable module on any farm.",
+        "items": [
+          {
+            "name": "Small Pond",
+            "kind": "Building",
+            "icon": "🛠️",
+            "info": "A placeable pond with a feeding tray and hand net.",
+            "proposed": true,
+            "method": "parts",
+            "id": "fish-1-0",
+            "price": 35
+          },
+          {
+            "name": "Carp",
+            "kind": "Fish",
+            "icon": "🐟",
+            "info": "A first fish batch raised in the Small Pond.",
+            "proposed": true,
+            "method": "parts",
+            "id": "fish-1-1",
+            "price": 35
+          }
         ],
-        "context": "Aquaculture is not in Orchard Circuit today. Flower Swamp already has canals, but canals are terrain, not fish ponds. The pond is a placeable module on any farm."
+        "job": "Raise and sell six Carp."
       },
       {
         "title": "Pond Network",
-        "milestone": "Sell eight fish across two species.",
-        "unlocks": [],
-        "proposed": [
-          "Second Pond, Tilapia, Pond Keeper’s House."
+        "context": "",
+        "items": [
+          {
+            "name": "Second Pond",
+            "kind": "Building",
+            "icon": "🛠️",
+            "info": "Adds room for a second species.",
+            "proposed": true,
+            "method": "parts",
+            "id": "fish-2-0",
+            "price": 60
+          },
+          {
+            "name": "Tilapia",
+            "kind": "Fish",
+            "icon": "🐟",
+            "info": "A new fish for the second pond.",
+            "proposed": true,
+            "method": "parts",
+            "id": "fish-2-1",
+            "price": 60
+          },
+          {
+            "name": "Pond Keeper’s House",
+            "kind": "Home",
+            "icon": "🏠",
+            "info": "Invites a helper to tend ponds.",
+            "proposed": true,
+            "method": "parts",
+            "id": "fish-2-2",
+            "price": 60
+          }
         ],
-        "context": ""
+        "job": "Sell eight fish across two species."
       },
       {
         "title": "Hatchery",
-        "milestone": "Raise a batch from your own breeding pair.",
-        "unlocks": [],
-        "proposed": [
-          "Hatchery, Trout, Fish Feeder Bot."
+        "context": "",
+        "items": [
+          {
+            "name": "Hatchery",
+            "kind": "Building",
+            "icon": "🛠️",
+            "info": "Raises fingerlings from a breeding pair.",
+            "proposed": true,
+            "method": "parts",
+            "id": "fish-3-0",
+            "price": 90
+          },
+          {
+            "name": "Trout",
+            "kind": "Fish",
+            "icon": "🐟",
+            "info": "A new cold-water fish.",
+            "proposed": true,
+            "method": "parts",
+            "id": "fish-3-1",
+            "price": 90
+          },
+          {
+            "name": "Fish Feeder Bot",
+            "kind": "Bot",
+            "icon": "🤖",
+            "info": "Refills pond feed automatically.",
+            "proposed": true,
+            "method": "job",
+            "id": "fish-3-2",
+            "price": 90,
+            "requiredJob": 2,
+            "requirement": "Sell eight fish across two species."
+          }
         ],
-        "context": ""
+        "job": "Raise one hatchery batch."
       },
       {
         "title": "Pond Showcase",
-        "milestone": "Sell a mixed order of Carp, Tilapia and Trout while retaining breeding stock.",
-        "unlocks": [],
-        "proposed": [
-          "Sorting Dock, Chilled Fish Crates, mixed-fish orders."
+        "context": "",
+        "items": [
+          {
+            "name": "Sorting Dock",
+            "kind": "Building",
+            "icon": "🛠️",
+            "info": "Sorts a mixed catch after harvest.",
+            "proposed": true,
+            "method": "parts",
+            "id": "fish-4-0",
+            "price": 120
+          },
+          {
+            "name": "Chilled Fish Crates",
+            "kind": "Good",
+            "icon": "📦",
+            "info": "Bundle fish for premium orders.",
+            "proposed": true,
+            "method": "job",
+            "id": "fish-4-1",
+            "price": 60,
+            "requiredJob": 3,
+            "requirement": "Raise one hatchery batch."
+          }
         ],
-        "context": ""
+        "job": "Sell a mixed order of Carp, Tilapia and Trout."
       }
     ]
   }
@@ -597,78 +1659,19 @@ function svgEl(markup,cls){
   return s;
 }
 
-const state=new Map();
-const branchById=new Map();
-const btnMap=new Map();
-let marks=0;
-let sel={b:branches[0]?.id||'',t:1};
-
+const branchById=new Map(),btnMap=new Map(),completed=new Set(),purchased=new Set();
+let parts=240, openTier=1, sel={b:branches[0].id,t:1}, currentItem=null;
+const jobCount=t=>branches.filter(b=>completed.has(keyOf(b.id,t))).length;
+const tierNeeds=2;
 function keyOf(bId,t){return `${bId}:${t}`}
 function initState(){
-  state.clear();
-  marks=0;
-  for(const b of branches){
-    for(let t=1;t<=4;t++)state.set(keyOf(b.id,t),{owned:false,done:false});
-  }
-  sel={b:branches[0]?.id||'',t:1};
-}
-function ownedCount(){
-  let n=0;
-  for(const v of state.values())if(v.owned)n++;
-  return n;
-}
-function hasAnyT2Done(){
-  for(const b of branches)if(state.get(keyOf(b.id,2))?.done)return true;
-  return false;
+ parts=240;openTier=1;completed.clear();purchased.clear();sel={b:branches[0].id,t:1};
 }
 function evalNode(bId,t){
-  const cur=state.get(keyOf(bId,t));
-  const anyOwned=ownedCount()>0;
-  const crossOpen=hasAnyT2Done();
-  if(cur.owned){
-    return{
-      status:cur.done?'done':'owned',
-      prereqMet:true,cost:0,canUnlock:false,
-      canMilestone:!cur.done,
-      reqText:cur.done?'Unlocked and milestone completed.':'Owned. Complete this tier\'s milestone to advance.'
-    };
-  }
-  if(t===1){
-    if(!anyOwned){
-      return{
-        status:'avail',prereqMet:true,cost:0,canUnlock:true,canMilestone:false,
-        reqText:'Free starter choice. Pick any Tier I specialty to found your Orchard Circuit.'
-      };
-    }
-    if(!crossOpen){
-      return{
-        status:'locked',prereqMet:false,cost:2,canUnlock:false,canMilestone:false,
-        reqText:'Locked. Complete any branch\'s Tier II milestone, then spend 2 Marks to open this specialty.'
-      };
-    }
-    const ok=marks>=2;
-    return{
-      status:ok?'avail':'need',prereqMet:true,cost:2,canUnlock:ok,canMilestone:false,
-      reqText:`Cross-branch open (Tier II milestone reached). Costs 2 Marks${ok?'':' — need '+(2-marks)+' more'}.`
-    };
-  }
-  const prev=state.get(keyOf(bId,t-1));
-  const cost=t-1;
-  const b=branchById.get(bId);
-  const prevTitle=b.tiers[t-2]?.title||`Tier ${ROMAN[t-2]}`;
-  if(!prev.done){
-    return{
-      status:'locked',prereqMet:false,cost,canUnlock:false,canMilestone:false,
-      reqText:`Requires Tier ${ROMAN[t-2]} (${prevTitle}) milestone · Costs ${cost} Mark${cost>1?'s':''}.`
-    };
-  }
-  const ok=marks>=cost;
-  return{
-    status:ok?'avail':'need',prereqMet:true,cost,canUnlock:ok,canMilestone:false,
-    reqText:`Tier ${ROMAN[t-2]} milestone complete. Costs ${cost} Mark${cost>1?'s':''}${ok?'':' — need '+(cost-marks)+' more'}.`
-  };
+ const d=branchById.get(bId).tiers[t-1];
+ const owned=d.items.filter(x=>purchased.has(x.id)).length;
+ return { owned,status: t>openTier?'locked':completed.has(keyOf(bId,t))?'done':owned?'owned':'avail' };
 }
-
 const $=id=>document.getElementById(id);
 function buildTree(){
   branchById.clear();
@@ -736,7 +1739,7 @@ function buildTree(){
       title.textContent=tierObj.title;
 
       btn.append(med,title);
-      btn.addEventListener('click',()=>{sel={b:b.id,t};render();if(matchMedia('(max-width: 760px)').matches){$('details').focus({preventScroll:true});$('details').scrollIntoView({block:'start',behavior:'instant'});}});
+      btn.addEventListener('click',()=>{sel={b:b.id,t};render();toggleDetails();});
       btn.addEventListener('keydown',e=>{
         let nb=bi,nt=t;
         if(e.key==='ArrowUp')nt=Math.min(4,t+1);
@@ -773,8 +1776,7 @@ function drawWires(){
   };
   const rootPos=centerOf($('rootMed'));
   const ns='http://www.w3.org/2000/svg';
-  const anyOwned=ownedCount()>0;
-  const crossOpen=hasAnyT2Done();
+
 
   const addEdge=(d,mid,cls,color)=>{
     const g=document.createElementNS(ns,'g');
@@ -809,128 +1811,120 @@ function drawWires(){
       const p=pts[1];
       const dy=rootPos.y-p.y;
       const d=`M ${rootPos.x} ${rootPos.y} C ${rootPos.x} ${rootPos.y-dy*.62}, ${p.x} ${p.y+dy*.52}, ${p.x} ${p.y}`;
-      const s1=state.get(keyOf(b.id,1));
-      const cls=s1.owned?'owned':(!anyOwned||crossOpen?'avail':'locked');
-      addEdge(d,null,cls,info._color);
+      addEdge(d,null,evalNode(b.id,1).status,info._color);
     }
     for(let t=1;t<=3;t++){
       const a=pts[t],c=pts[t+1];
       if(!a||!c)continue;
       const d=`M ${a.x} ${a.y} L ${c.x} ${c.y}`;
-      const stA=state.get(keyOf(b.id,t));
-      const stC=state.get(keyOf(b.id,t+1));
-      const cls=stC.owned?'owned':(stA.done?'avail':'locked');
-      addEdge(d,{x:(a.x+c.x)/2,y:(a.y+c.y)/2},cls,info._color);
+      addEdge(d,{x:(a.x+c.x)/2,y:(a.y+c.y)/2},evalNode(b.id,t+1).status,info._color);
     }
   });
 }
 
-function render(msg){
-  $('marks').textContent=String(marks);
-  const owned=ownedCount();
-  $('prog').textContent=`${owned} / ${branches.length*4}`;
-  const crossOpen=hasAnyT2Done();
-  $('rootMed').classList.toggle('cross',crossOpen);
-  $('rootSub').textContent=!owned
-    ?'Choose any Tier I specialty free'
-    :(crossOpen?'Cross-branching open · 2 Marks per new specialty':'Complete any Tier II milestone to open another branch');
-
-  for(const b of branches){
-    for(let t=1;t<=4;t++){
-      const btn=btnMap.get(keyOf(b.id,t));
-      const ev=evalNode(b.id,t);
-      const isSel=sel.b===b.id&&sel.t===t;
-      btn.dataset.state=ev.status;
-      btn.classList.toggle('sel',isSel);
-      btn.setAttribute('aria-pressed',String(isSel));
-      const pip=btn.querySelector('.pip');
-      pip.textContent=ev.status==='done'?'★':ev.status==='owned'?'✓':ev.status==='avail'?(ev.cost===0?'✦':String(ev.cost)):ev.status==='need'?String(ev.cost):'·';
-      const title=b.tiers[t-1]?.title||'';
-      const labelState=ev.status==='done'?'Milestone complete':ev.status==='owned'?'Owned':ev.status==='avail'?'Available':ev.status==='need'?'Needs Marks':'Locked';
-      btn.setAttribute('aria-label',`${b.name} Tier ${ROMAN[t-1]}: ${title} (${labelState})`);
-    }
-  }
-
-  const info=branchById.get(sel.b);
-  if(info){
-    const t=sel.t;
-    const tierObj=info.tiers[t-1]||{title:'',unlocks:[],milestone:''};
-    const ev=evalNode(sel.b,t);
-    const pIco=$('pIco');
-    pIco.style.setProperty('--c',info._color);
-    pIco.textContent='';
-    pIco.appendChild(svgEl(ICONS[info._icon]));
-    const kick=$('pKick');
-    kick.style.setProperty('--c',info._color);
-    kick.textContent=`${info.name} · Tier ${ROMAN[t-1]}`;
-    $('pTitle').textContent=tierObj.title;
-
-    const badge=$('pBadge');
-    badge.className=`badge ${ev.status}`;
-    badge.textContent=ev.status==='done'?'Milestone Complete':ev.status==='owned'?'Owned':ev.status==='avail'?(ev.cost===0?'Available · Free Starter':`Available · ${ev.cost} Mark${ev.cost>1?'s':''}`):ev.status==='need'?`Needs ${ev.cost} Mark${ev.cost>1?'s':''}`:'Locked';
-
-    const ul=$('pUnlocks');
-    ul.textContent='';
-    const items=Array.isArray(tierObj.unlocks)?tierObj.unlocks:(tierObj.unlocks?[String(tierObj.unlocks)]:[]);
-    for(const item of items){
-      const li=document.createElement('li');
-      li.textContent=String(item);
-      ul.appendChild(li);
-    }
-
-
-    if(!items.length){const li=document.createElement('li');li.textContent='No existing unlocks in this tier.';ul.appendChild(li);}
-    const proposed=tierObj.proposed||[];
-    $('pNewBox').hidden=proposed.length===0;
-    $('pNew').replaceChildren(...proposed.map(item=>{const li=document.createElement('li');li.textContent=item;return li;}));
-    $('pContextBox').hidden=!tierObj.context;
-    $('pContext').textContent=tierObj.context||'';
-    $('pReq').textContent=ev.reqText;
-    $('pReward').textContent=t<4?`+${t} Mark${t>1?'s':''}`:'Showcase · +2 Marks';
-    $('pMile').textContent=typeof tierObj.milestone==='string'?tierObj.milestone:String(tierObj.milestone||'');
-
-    const uBtn=$('unlock');
-    uBtn.disabled=!ev.canUnlock;
-    if(ev.status==='owned'||ev.status==='done')uBtn.textContent='Already Unlocked';
-    else if(ev.canUnlock)uBtn.textContent=ev.cost===0?'Claim Free Starter':(t===1?'Open New Branch (2 Marks)':`Unlock Tier ${ROMAN[t-1]} (${ev.cost} Mark${ev.cost>1?'s':''})`);
-    else if(ev.prereqMet)uBtn.textContent=`Need ${ev.cost} Mark${ev.cost>1?'s':''}`;
-    else uBtn.textContent=t===1?'Locked · Needs any Tier II Milestone':`Locked · Needs Tier ${ROMAN[t-2]} Milestone`;
-
-    const mBtn=$('milestone');
-    mBtn.disabled=!ev.canMilestone;
-    if(ev.status==='done')mBtn.textContent='Milestone Completed';
-    else if(ev.canMilestone)mBtn.textContent=t<4?`Mark Milestone Complete (+${t} Mark${t>1?'s':''})`:'Complete Showcase (+2 Marks)';
-    else mBtn.textContent='Unlock Tier to Complete Milestone';
-  }
-  if(msg!==undefined)$('live').textContent=msg;
-  requestAnimationFrame(drawWires);
+function itemState(x,b,t){
+ if(purchased.has(x.id))return {label:'Unlocked', reason:'Already unlocked in this preview.', enabled:false};
+ if(t>openTier)return {label:'Tier locked', reason:`Open farm-wide Tier ${ROMAN[t-1]} first.`,enabled:false};
+ if(x.method==='job'){
+  const enabled=completed.has(keyOf(b,x.requiredJob));
+  return {label:enabled?'Claim reward':'Earn via job',reason:`Complete the Tier ${ROMAN[x.requiredJob-1]} ${branchById.get(b).name} job: ${x.requirement}`,enabled};
+ }
+ return {label:`${x.price} Parts`,reason:parts>=x.price?`Unlock this item for ${x.price} Parts (preview price).`:`Needs ${x.price} Parts. Complete a farm job to earn more.`,enabled:parts>=x.price};
 }
-
-$('unlock').addEventListener('click',()=>{
-  const ev=evalNode(sel.b,sel.t);
-  if(!ev.canUnlock)return;
-  marks-=ev.cost;
-  state.get(keyOf(sel.b,sel.t)).owned=true;
-  const info=branchById.get(sel.b);
-  const title=info.tiers[sel.t-1]?.title||`Tier ${ROMAN[sel.t-1]}`;
-  render(`Unlocked ${title}${ev.cost?` for ${ev.cost} Mark${ev.cost>1?'s':''}`:' as your starter'}.`);
-});
-
+function toggleDetails(){
+ if(matchMedia('(max-width: 760px)').matches){
+  $('details').focus({preventScroll:true});
+  $('details').scrollIntoView({block:'start',behavior:'instant'});
+ }
+}
+function makeCard(x,b,t){
+ const ev=itemState(x,b,t);
+ const el=document.createElement('button');
+ el.type='button';el.className='item-card';
+ el.dataset.item=x.id;el.dataset.owned=String(purchased.has(x.id));
+ el.dataset.locked=String(t>openTier);
+ el.setAttribute('aria-label',`${x.name}, ${x.kind}, ${ev.label}${x.proposed?', proposed':''}`);
+ const icon=document.createElement('span');
+ icon.className='item-icon';icon.textContent=x.icon;icon.setAttribute('aria-hidden','true');
+ const label=document.createElement('b');label.textContent=x.name;
+ const status=document.createElement('small');status.textContent=ev.label;
+ el.append(icon,label,status);
+ if(x.proposed){const flag=document.createElement('span');flag.className='new-tag';flag.textContent='Proposed';el.prepend(flag);}
+ el.addEventListener('click',()=>{
+  currentItem={x,b,t};renderDialog();$('itemDialog').showModal();
+ });
+ return el;
+}
+function renderDialog(){
+ const {x,b,t}=currentItem;const ev=itemState(x,b,t);
+ $('itemIcon').textContent=x.icon;$('itemName').textContent=x.name;
+ $('itemType').textContent=`${x.kind} · ${x.proposed?'Proposed, not in the game yet':'Already exists in Orchard Circuit'}`;
+ $('itemInfo').textContent=x.info;$('itemGate').textContent=ev.reason;
+ $('buy').disabled=!ev.enabled;
+ $('buy').textContent=purchased.has(x.id)?'Unlocked':t>openTier?'Open the tier first':x.method==='job'?(ev.enabled?'Claim job reward':'Complete the job first'):`Unlock for ${x.price} Parts`;
+}
+function render(msg){
+ $('parts').textContent=String(parts);$('prog').textContent=`Tier ${ROMAN[openTier-1]}`;
+ $('rootSub').textContent='One farm · shared tier gates';
+ const gates=$('tierTrack');gates.replaceChildren();
+ for(let t=1;t<=4;t++){
+  const gate=document.createElement('button');gate.type='button';
+  const unlocked=t<=openTier,ready=t===openTier+1&&jobCount(t-1)>=tierNeeds;
+  gate.className=`tier-gate ${unlocked?'open':ready?'ready':''}`;
+  gate.dataset.gate=t;gate.disabled=!ready;
+  const name=document.createElement('b');name.textContent=`Tier ${ROMAN[t-1]}`;
+  const status=document.createElement('small');
+  status.textContent=unlocked?'✓ Open':ready?'Open for all':t===openTier+1?`${jobCount(t-1)}/${tierNeeds} jobs`:`After Tier ${ROMAN[t-2]}`;
+  gate.append(name,status);
+  gate.addEventListener('click',()=>{
+   if(t!==openTier+1||jobCount(t-1)<tierNeeds)return;
+   openTier=t;sel={b:sel.b,t};render(`Tier ${ROMAN[t-1]} is open in all four categories. Select items to unlock individually.`);
+   btnMap.get(keyOf(sel.b,t))?.focus({preventScroll:true});
+  });
+  gates.append(gate);
+ }
+ for(const b of branches)for(let t=1;t<=4;t++){
+  const btn=btnMap.get(keyOf(b.id,t)),ev=evalNode(b.id,t),selected=sel.b===b.id&&sel.t===t;
+  btn.dataset.state=ev.status;btn.classList.toggle('sel',selected);
+  btn.setAttribute('aria-pressed',String(selected));
+  btn.querySelector('.pip').textContent=t>openTier?'·':completed.has(keyOf(b.id,t))?'★':ev.owned||'✦';
+  btn.setAttribute('aria-label',`${b.name} Tier ${ROMAN[t-1]}: ${b.tiers[t-1].title}, ${t<=openTier?'open':'locked'}`);
+ }
+ const info=branchById.get(sel.b),t=sel.t,tier=info.tiers[t-1],ev=evalNode(sel.b,t);
+ const kick=$('pKick');kick.textContent=`${info.name} · Tier ${ROMAN[t-1]}`;kick.style.setProperty('--c',info._color);
+ const pIco=$('pIco');pIco.style.setProperty('--c',info._color);pIco.replaceChildren(svgEl(ICONS[info._icon]));
+ $('pTitle').textContent=tier.title;
+ $('pBadge').className=`badge ${ev.status}`;
+ $('pBadge').textContent=t>openTier?'Shared tier locked · preview items':`${ev.owned}/${tier.items.length} items unlocked`;
+ $('items').replaceChildren(...tier.items.map(x=>makeCard(x,sel.b,t)));
+ $('pContextBox').hidden=!tier.context;$('pContext').textContent=tier.context||'';
+ $('pJob').textContent=tier.job;
+ const done=completed.has(keyOf(sel.b,t));const job=$('milestone');
+ job.disabled=t>openTier||done;
+ job.textContent=done?'Job complete':t>openTier?`Open Tier ${ROMAN[t-1]} first`:'Simulate job completion (+120 Parts)';
+ if(msg!==undefined)$('live').textContent=msg;
+ if($('itemDialog').open&&currentItem)renderDialog();
+ requestAnimationFrame(drawWires);
+}
 $('milestone').addEventListener('click',()=>{
-  const ev=evalNode(sel.b,sel.t);
-  if(!ev.canMilestone)return;
-  state.get(keyOf(sel.b,sel.t)).done=true;
-  const gain=sel.t<4?sel.t:2;
-  marks+=gain;
-  const extra=sel.t===4?' Showcase complete. Your farm can keep growing.':sel.t===2?' Cross-branching is now open!':'';
-  render(gain?`Milestone completed: +${gain} Mark${gain>1?'s':''}.${extra}`:'Tier IV showcase milestone completed!');
+ const k=keyOf(sel.b,sel.t);
+ if(sel.t>openTier||completed.has(k))return;
+ completed.add(k);parts+=120;
+ const isReady=sel.t===openTier&&openTier<4&&jobCount(openTier)>=tierNeeds;
+ render(isReady?`Job complete. You can now open Tier ${ROMAN[openTier]} for all four categories above the tree.`:'Job complete. You earned 120 Parts.');
 });
-
-$('reset').addEventListener('click',()=>{
-  initState();
-  render('Progression tree reset to start.');
+$('buy').addEventListener('click',()=>{
+ const {x,b,t}=currentItem;
+ if(!itemState(x,b,t).enabled)return;
+ if(x.method==='parts')parts-=x.price;
+ purchased.add(x.id);render(`Unlocked ${x.name}.`);
 });
-
+$('itemClose').addEventListener('click',()=>$('itemDialog').close());
+$('itemDialog').addEventListener('close',()=>{
+ const last=currentItem?.x.id;currentItem=null;
+ if(last)document.querySelector(`[data-item="${last}"]`)?.focus({preventScroll:true});
+});
+$('reset').addEventListener('click',()=>{initState();render('Preview reset. Tier I is open across the farm.');});
 initState();
 buildTree();
 render('');
