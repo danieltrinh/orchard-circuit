@@ -1,5 +1,9 @@
 # Orchard Circuit changelog
 
+## December 18, 2026 · Pilot-based progression
+
+The main game again uses the Pilot map, animated farmhands, tool tray, illustrated tutorial, rotation, move controls and paid choice of adjoining parcels. The Field Crops tree adds XP-funded blueprints, a Farm Stand that sells produce for Coins, and fuel-free bots. Radish, Lettuce and Barley start open; later crop names and icons are revealed when unlocked. The Pilot and earlier Field Crops prototype keep their own saves.
+
 ## Cows and sheep on the farm
 - Inspect an idle Woolly Pen to adopt a cow or sheep, or keep your Woolly as-is. Animals wander, graze, and rest.
 - Feeder Bots bring crops. Cows produce milk and sheep produce wool; sell directly from each pen. A full tray pauses feeding until sold. Waste Bots can still collect manure for fertilizer.
