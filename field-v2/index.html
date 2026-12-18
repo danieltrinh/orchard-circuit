@@ -1,0 +1,5 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Orchard Circuit</title><link rel="icon" href="art/mark.svg"><link rel="stylesheet" href="game.css"></head><body>
+<header><img src="art/mark.svg" width="42" height="42" alt=""><div><h1>Orchard Circuit</h1><small>Field Crops · New farm</small></div><div id="wallet" aria-live="off"></div></header>
+<main><section class="map"><canvas id="field" aria-label="Farm map; choose a seed or building, then tap a tile"></canvas><div class="zoom"><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button></div></section>
+<section class="controls"><nav aria-label="Farm tools"><button data-tab="plant">Plant</button><button data-tab="build">Build</button><button data-tab="tree">Blueprints</button><button data-tab="inspect">Inspect</button><button data-tab="help">Help</button></nav><p id="hint" role="status"></p><div id="panel"></div></section></main>
+<script src="sim.js"></script><script src="art/meadow.js"></script><script src="render.js"></script><script src="game.js"></script></body></html>
