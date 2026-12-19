@@ -1714,7 +1714,8 @@ function deliver(s,o,j) {
 }
 
 function walk(w,path,s){
-  let pace=(campaign(s)?w.bot?1+w.speed*.4:2.8:(w.bot?3.8:2.8)*(1+w.speed*.28))/HZ
+  const clover=s.fieldTree&&w===s.workers[0]
+  let pace=(clover?1.8:campaign(s)?w.bot?1+w.speed*.4:2.8:(w.bot?3.8:2.8)*(1+w.speed*.28))/HZ
   while(path.length){
     const dest=path[0],dx=dest.x-w.x,dy=dest.y-w.y,d=Math.hypot(dx,dy)
     if(Math.abs(dx)>.01)w.face=Math.sign(dx)
@@ -2160,7 +2161,7 @@ const clamp=(x,lo=0,hi=1)=>Math.max(lo,Math.min(hi,x))
 const cycle=x=>((x%1)+1)%1
 const ease=x=>x*x*(3-2*x)
 const bell=(x,a,b)=>Math.sin(Math.PI*clamp((x-a)/(b-a)))
-const walkStep=26
+const walkStep=31
 function cloverTravel(prev,q,t){
  if(!prev||t<prev.time)return {x:q.x,y:q.y,time:t,distance:0}
  const delta=Math.hypot(q.x-prev.x,q.y-prev.y)
@@ -2177,20 +2178,25 @@ function cloverFoot(direction,phase,offset=0,stride=walkStep){
 function cloverPose(w,direction='south',distance=0,t=0,motion=true){
  const j=w.job,moving=Math.abs((w.x??0)-(w.px??0))+Math.abs((w.y??0)-(w.py??0))>.0001
  const carrying=!!j?.picked
- const doing=j?.work>0||w.animProgress>0
+ const doing=j?.work>0
  const actions={water:'water',harvest:'pick',build:'build',refill:'refill',press:'collect',seed:'pick'}
  const action=moving?(carrying?'carry':'walk'):carrying?'unload':doing?(actions[j.kind]||'idle'):'idle'
- const step=moving&&motion,phase=cycle(distance/walkStep)
- const walkBob=step?.8+.8*Math.cos(2*TAU*phase):0
+ const step=moving
+ const stride=direction==='east'||direction==='west'?walkStep:22
+ const phase=cycle(distance/stride)
+ const walkBob=step&&motion?.75*Math.sin(2*TAU*phase):0
  const work=motion?clamp(w.animProgress??(doing?Math.max(j.work/5,.32):.1)):.46
  const idleBeat=cycle((t+.43)/8)
  const stretch=motion&&!j&&!moving?bell(idleBeat,.79,.95):0
  const dip=action==='pick'?7*bell(work,.05,.87):action==='collect'?3*bell(work,.05,.88):
    action==='unload'?3*bell(work,0,1):action==='refill'?4*bell(work,0,.94):action==='water'?1.6*bell(work,0,1):0
- const flick=step?Math.sin(TAU*(phase-.16))*2.8:motion?Math.sin(t*2)*.9+dip*.18:0
- const legs=step?[cloverFoot(1,phase),cloverFoot(1,phase,.5)]:[{forward:0,lift:0},{forward:0,lift:0}]
+ const flick=step&&motion?Math.sin(TAU*(phase-.16))*2.8:motion?Math.sin(t*2)*.9+dip*.18:0
+ const legs=step?[0,.5].map(offset=>{
+   const f=cloverFoot(1,phase,offset,stride)
+   return {...f,lift:f.lift*(motion?1.18:.7)}
+ }):[{forward:0,lift:0},{forward:0,lift:0}]
  return {direction,phase,legs,action,carrying,item:j?.item,work,motion,step,
-   lift:walkBob-dip+stretch*.5,swing:step?Math.cos(TAU*phase)*4.3:0,
+   lift:walkBob-dip+stretch*.5,swing:step?Math.cos(TAU*phase)*(motion?5:2):0,
    flick,blink:motion&&!moving&&!j&&cycle(t/3.6)>.95,stretch}
 }
 const ink='#3b2b2b',shade='#753e2e',clay='#c66c44',glaze='#e3945d',shine='#fabb7c',pale='#ffe2a3'
@@ -2198,9 +2204,9 @@ const boots='#50392f',sole='#2d2726',linen='#eee0b4',linenShade='#c8aa80'
 const apron='#647540',apronDark='#3d5536',apronLight='#a0a25c',moss='#858b48'
 function foot(p,x,y,side,front){
  const {r,box}=p
- box(front?boots:'#654c3b',x-3+(side?0:-1),y-5,side?8:7,7,ink)
+ box(front?'#815137':boots,x-3+(side?0:-1),y-5,side?10:8,7,ink)
  r(front?'#aa7a58':'#826348',x-2,y-4,4,1)
- r(sole,x-2,y,side?7:5,2)
+ r(sole,x-2,y,side?9:6,2)
  if(!side)r(front?'#bc8960':'#997650',x-1,y-2,3,1)
  if(side)r(front?'#956649':'#7c5845',x+1,y-2,4,2)
 }
@@ -2233,17 +2239,21 @@ function drawClover(p,pose){
  const step=(i)=>{
    const leg=pose.legs[i],travel=leg.forward,footLift=leg.lift
    const x=side?travel+(i?1:-1):i?4:-4
-   const y=(side?(i?0:-2):(back?-1:1)*travel)-footLift
-   return {x,y}
+   const groundY=side?(i?1:-3):(back?-1:1)*travel
+   const y=groundY-footLift
+   return {x,y,groundY}
  }
  move(0,0,()=>{
-   for(const i of [0,1]){
-    const {x,y}=step(i),hip=side?i?2:-3:i?4:-4
-    const knee=(x+hip)/2
-    line(ink,hip,-10-L,knee,-6+y*.33,5)
-    line(ink,knee,-6+y*.33,x-1,y-4,5)
-    line(i?shade:'#9e543c',hip+1,-9-L,knee+1,-5+y*.33,3)
-    line(i?clay:'#ab654b',knee+1,-5+y*.33,x,y-3,3)
+   const order=[0,1].sort((a,b)=>step(a).groundY-step(b).groundY)
+   for(const i of order){
+    const {x,y}=step(i),hip=side?i?0:-2:i?5:-5
+    const knee=(x+hip)/2+(side?pose.legs[i].lift*.36:0)
+    const kneeY=(-14-L+y-4)/2
+    line(ink,hip-2,-14-L,knee-2,kneeY,5)
+    line(ink,knee-2,kneeY,x-2,y-4,5)
+    const trouser=i?'#856154':'#654848'
+    line(trouser,hip-1,-14-L,knee-1,kneeY,3)
+    line(trouser,knee-1,kneeY,x-1,y-4,3)
     foot(p,x,y,side,i===1)
    }
    move(0,-L,()=>{
@@ -2268,7 +2278,7 @@ function drawClover(p,pose){
        r(linenShade,-5,-14,11,3);r('#fff1cb',-4,-20,8,1)
        box(apronDark,-7,-17,15,9,ink);r(apron,-5,-16,11,7);r(apronLight,-4,-15,8,1)
        r(apronDark,-8,-10,17,2);r('#313c2e',-7,-8,15,1)
-       r('#84934e',-6,-10,4,1)
+       r('#84934e',-6,-10,4,1);r('#dbbb71',-4,-9,2,1)
        line('#3d5536',-5,-22,-4,-15,2);line('#82924e',-4,-21,-3,-16)
        line('#3d5536',5,-22,4,-15,2)
        if(back){line('#a0a25c',-5,-20,5,-15);line('#a0a25c',5,-20,-5,-15);r('#adb46c',-1,-14,3,2)}
@@ -2293,31 +2303,55 @@ function drawClover(p,pose){
      }
      const head=side?1+bodyLean:bodyLean,headY=-28+(gather?1:0)
      move(head,headY,()=>{
-       // Layered terracotta, thick lip and a deeply shaded hollow.
-       const w=side?20:22,half=w/2
-       box(shade,-half,-8,w,12,ink)
-       r(ink,-half+2,3,w-4,2);r(ink,-half+4,5,w-8,2)
-       r(clay,-half+1,-6,w-2,8);r(clay,-half+2,2,w-4,2)
-       r('#ad5539',-half+4,4,w-8,2)
-       r(glaze,-half+3,-5,w-7,7);r(glaze,-half+4,2,w-10,1)
-       r(shine,-half+3,-4,2,4);r('#e2a174',-half+5,-5,4,1)
-       r('#b65b3e',half-4,-4,2,6);r('#c66c44',-half+5,4,4,1)
-       oval(ink,0,-8,half,4);oval(glaze,0,-9,half-1,3)
-       oval(shade,0,-9,half-3,2);oval('#4e322d',0,-9,half-5,1)
-       r(shine,-half+2,-8,6,1);r('#e2a378',-half+3,-6,7,1)
-       r('#7e7844',-half+1,-1,3,4);r(moss,-half+2,0,3,2);r('#ac9f5c',-half+3,-1,1,2)
+       // A rounded, tapered flowerpot with a thick rolled lip, not a square face.
+       const half=side?12:14
+       for(let y=-8;y<=10;y++){
+        const hw=half-(y>0?Math.floor(y*.46):0)-(y>8?1:0)
+        r(ink,-hw,y,hw*2+1)
+        if(y===10)continue
+        r(y>6?'#a7553b':y>3?'#bf6748':clay,1-hw,y,hw*2-1)
+        r('#db865b',2-hw,y,hw+2-(y>6?2:0))
+        if(y<5)r('#ed9f68',3-hw,y,4)
+        r('#a85039',hw-2,y,2)
+       }
+       oval(ink,0,-9,half+2,5)
+       oval('#cf7951',0,-9,half+1,4)
+       oval('#f7b881',-1,-11,half-1,3)
+       oval('#6a3b32',0,-11,half-4,2)
+       oval('#473329',0,-11,half-6,1)
+       r('#ffd19a',-half,-8,8)
+       r('#e99a6b',-half+1,-6,half+2)
+       r('#bc613f',-half+2,-4,half*2-3)
+       r('#6f7847',-half+1,1,2,4);r('#a4a15c',-half+3,2,2)
        if(!back){
-        const eye=side?[4]:[-4,3],h=pose.blink?1:4
-        for(const x of eye){box('#452e2d',x-1,-2,4,5,shade);r('#392928',x,-1,2,h);if(!pose.blink)r(pale,x,0,1,2)}
-        if(!pose.blink){r('#efaf80',side?7:6,2,2,1);if(!side)r('#efaf80',-7,2,2,1);r(shade,side?6:-1,3,2,1)}
-       }else{r('#b7583b',2,-4,2,6);r(shine,-4,-4,1,2);r('#9c8b51',4,3,3,2)}
+        // Simple black eyes and a smile read at farm zoom; no boxed-in sockets.
+        const eyes=side?[0,7]:[-5,5]
+        for(const [i,x] of eyes.entries()){
+         if(side&&i===1){r('#492e2c',x,-1,2,pose.blink?1:4);continue}
+         if(pose.blink)r('#492e2c',x-1,1,3)
+         else{oval('#3b2826',x,0,1,2);r('#fff0bf',x, -1)}
+        }
+        r('#f3a284',side?-4:-9,3,3)
+        if(!side)r('#ed9978',7,3,3)
+        const smile=side?4:0
+        r('#824430',smile-2,3);r('#824430',smile-1,4,3);r('#824430',smile+2,3)
+        r('#f3b17e',smile-2,6,4)
+       }else{
+        line('#b05d41',2,-3,1,6)
+        r('#a9a057',-6,3,3,2)
+        r('#f2a26d',-7,-2,1,4)
+       }
        const dx=(back?-1:1)*pose.flick
-       const sx=back?-3:3,ex=sx+3+dx
-       line('#455c35',sx,-9,ex,-17,2)
-       line('#8c9a48',sx+1,-10,ex+1,-17)
-       oval('#465d37',ex+3,-17,4,2);oval('#91a355',ex+3,-18,3,1)
-       oval('#597342',ex-2,-20,3,2);r('#bfd675',ex-3,-21,3,1)
-       r('#b6c466',ex+3,-18,2,1)
+       const sx=back?-2:1,ex=sx+1+dx
+       line('#395239',sx-1,-12,ex-1,-22,3)
+       line('#91a657',sx,-12,ex,-22)
+       line('#314937',ex,-19,ex-7,-23,2)
+       oval('#426a42',ex-7,-23,5,3);oval('#7a9c4e',ex-8,-24,4,2)
+       r('#c5d883',ex-10,-25,4)
+       line('#3d5a39',ex,-18,ex+6,-21,2)
+       oval('#537c45',ex+6,-21,5,3);oval('#a3b760',ex+7,-22,4,2)
+       r('#d0df8d',ex+8,-23,2)
+
      })
    })
  },flip)
@@ -3618,7 +3652,7 @@ const {structure,character}=module18
 const {parityVista,parityFringe,parityLand,parityStructure,parityWorker}=module20
 const {fruit,bed,icon}=module14
 const {residentArt}=module19
-const {builds,crops,berries,campaign}=module4
+const {builds,crops,berries,campaign,HZ}=module4
 const {interpolate}=module12
 const registry={vista,fringe,land,structure,fruit,bed,icon,palette,
   character:(p,w,t,animateIdle,direction)=>parityWorker(p,w,t,character,animateIdle,direction)}
@@ -3698,7 +3732,7 @@ function drawIcon(ctx,key,size,art=registry){
   const p=pen(ctx),P=art.palette('noon','vale')
   ctx.save()
   if(key==='clover'){
-    ctx.translate(Math.round(size/2),Math.round(size*.92));ctx.scale(size/58,size/58)
+    ctx.translate(Math.round(size/2),Math.round(size*.92));ctx.scale(size/64,size/64)
     drawClover(p,cloverPose({},'south',0,0,false));ctx.restore();return
   }
   const resident=key==='caretaker'?'home':key.startsWith('resident-')?key.slice(9):null
@@ -3827,10 +3861,10 @@ function scene(p,art,P,s,v,ui,t,alpha,background,headings,gaits){
       const pos=interpolate(w,alpha),q=point(v,pos.x+.5,pos.y+.5),x=q.x,y=q.y+.2*TH
       const direction=workerDirection(w,v.turn,headings)
       if(w.id===founder){
-        const travel=cloverTravel(gaits?.get(w.id),q,t)
-        gaits?.set(w.id,travel)
+        const travel=cloverTravel(gaits?.get(w.id)?.turn===v.turn?gaits.get(w.id):null,q,t)
+        gaits?.set(w.id,{...travel,turn:v.turn})
         const j=w.job,o=j&&s.objects.find(o=>o.id===(j.picked?j.target:j.source))
-        const duration=j?.picked?2:j?.kind==='build'?o?.build||6:j?.kind==='water'?5:4
+        const duration=j?.picked?2:j?.kind==='build'?o?.build||6:j?.kind==='water'&&campaign(s)?HZ:j?.kind==='dig'?32:4
         const animProgress=j?(j.work+alpha)/duration:0
         const pose=cloverPose({...w,animProgress},direction,travel.distance,t,!ui.reduceMotion)
         elements.push({y:y+12,draw:()=>p.move(x,y,()=>drawClover(p,pose))})
