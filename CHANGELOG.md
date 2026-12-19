@@ -1,5 +1,8 @@
 # Orchard Circuit changelog
 
+## Moving buildings always shows the cart
+- Confirm a move once and the cart carries the building to its new spot, including moves that wait for helpers. The Moving carts setting is gone. With Reduced Motion on, the cart still moves, but without dust or lifting the building.
+
 ## Clover takes his time
 - Clover now walks at a gentler pace with visible footfalls, even when Reduced Motion is on. His round clay head, leaf sprout, apron and boots are easier to recognize at farm zoom.
 - Clover carries the recognizable crop icon in his hands so the harvest stays visible on its way to the Farm Stand.

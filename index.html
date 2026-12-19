@@ -3804,10 +3804,10 @@ function motes(p,s,v,alpha){
     c.restore()
   }
 }
-function movePose(start,finish,progress){
+function movePose(start,finish,progress,flourishes=true){
   const t=Math.max(0,Math.min(1,progress)),ease=t*t*(3-2*t)
   return {position:{x:start.x+(finish.x-start.x)*ease,y:start.y+(finish.y-start.y)*ease},
-    lift:Math.sin(Math.PI*t)*5,progress:t}
+    lift:flourishes?Math.sin(Math.PI*t)*5:0,progress:t,flourishes}
 }
 function cartProgress(trip,now){
   const gap=trip.lastFrame==null?0:now-trip.lastFrame
@@ -3824,14 +3824,14 @@ function cart(p,x,y,pose,width){
   r('#6a4d36',x+half,y-14,2,11)
   r('#ffe18f',x+half+2,y-14,6,4)
   r('#a86940',x+half+2,y-10,4,1)
-  if(pose.progress>.2&&pose.progress<.85){
+  if(pose.flourishes!==false&&pose.progress>.2&&pose.progress<.85){
     const phase=(pose.progress*8)%1
     oval('#e9d7a177',x-half-6-phase*7,y-1-phase*4,3+Math.round(phase*2),2)
   }
   for(const side of [-1,1]){
     const u=x+side*(half-3)
     oval('#3e4140',u,y,4,4);oval('#8b8371',u,y,2,2)
-    r('#e2c891',u+Math.round(Math.cos(pose.progress*45)*2),y+Math.round(Math.sin(pose.progress*45)*2),2)
+    r('#e2c891',u+Math.round((pose.flourishes===false?0:Math.cos(pose.progress*45)*2)),y+Math.round((pose.flourishes===false?0:Math.sin(pose.progress*45)*2)),2)
   }
 }
 function scene(p,art,P,s,v,ui,t,alpha,background,headings,gaits){
@@ -4443,7 +4443,7 @@ function detail(s,v){
   const controls=['move','recycle'].map(k=>{
     const err=immovable(s,o,k==='recycle')
     return button(k,k==='move'?'Move':'Recycle +'+Math.floor(d.cost/2),err,'',!!err)
-  }).join('')+(v.cartReduced&&!immovable(s,o)?button('move-cart','Move by cart'):'')
+  }).join('')
   return `<div class="sheet">${button('clear',svg('close'),'Close','close')}<h3>${art(o.crop||o.kind,30)}${o.species&&livestock[o.species]?livestock[o.species].name+' Pasture':crops[o.crop]?.name||nameOf(s,o.kind)}</h3><div>${content}</div>${'<div class="actions">'+controls+'</div>'}</div>`
 }
 function petControl(s){
@@ -4490,7 +4490,7 @@ function book(s,v,inv){
   }
   if(page==='menu'){
     content=row(escapeText(s.name),button('rename','Rename'))+'<p>'+maps[s.map].name+' · '+Math.floor(s.time/HZ/60)+' min farm time</p><div class="actions">'+
-    (s.fieldTree?button('blueprints','Unlock tree'):'')+button('guide','Field guide')+button('crew','Crew & priorities')+button('goals','Milestones')+button('maps','Farms · Quick / Steady')+button('theme','Light · '+v.theme)+button('sound','Sound · '+(v.sound?'on':'off'))+button('cart-motion','Moving carts · '+(v.alwaysCart?'Always show':'Follow device'))+'</div><h4>Local saves</h4><p>'+escapeText(v.saveStatus)+'</p><p>'+ (campaign(s)?'Leave this page open to keep the farm running. Progress stops when it closes.':'At most 10 minutes of time away counts. Pause before leaving to freeze the farm.') +'</p><div class="actions">'+button('save','Save now')+button('export','Export JSON')+button('import','Import JSON')+'</div>'+ (s.fieldTree?'<p><a href="./circuit-orchard-pilot/">Open the original Pilot (separate save)</a> · <a href="./field-v2/">Open the earlier Field Crops prototype</a></p>':'')
+    (s.fieldTree?button('blueprints','Unlock tree'):'')+button('guide','Field guide')+button('crew','Crew & priorities')+button('goals','Milestones')+button('maps','Farms · Quick / Steady')+button('theme','Light · '+v.theme)+button('sound','Sound · '+(v.sound?'on':'off'))+'</div><h4>Local saves</h4><p>'+escapeText(v.saveStatus)+'</p><p>'+ (campaign(s)?'Leave this page open to keep the farm running. Progress stops when it closes.':'At most 10 minutes of time away counts. Pause before leaving to freeze the farm.') +'</p><div class="actions">'+button('save','Save now')+button('export','Export JSON')+button('import','Import JSON')+'</div>'+ (s.fieldTree?'<p><a href="./circuit-orchard-pilot/">Open the original Pilot (separate save)</a> · <a href="./field-v2/">Open the earlier Field Crops prototype</a></p>':'')
   }
   if(page==='restore')content='<p>Replace '+maps[v.pending.farm.map].name+' with the imported farm at '+v.pending.farm.total+' produce? The existing save will be backed up locally.</p><div class="actions">'+button('restore','Import and switch','','primary')+button('menu','Cancel')+'</div>'
   if(page==='inventory'&&s.fieldTree)content='<p>'+pressInfo(s)+'</p>'+row('Shared crop storage',inv.count)+Object.entries(inv.bins).filter(([,n])=>n>0).map(([k,n])=>row(art(k,22)+(fieldCrops[k]?.name||k),n)).join('')+row('Lifetime produce',s.total)+row('Sold',s.soldProduce)
@@ -4751,7 +4751,7 @@ const withTree=document.documentElement?.dataset?.progression==='field-crops'
 const pref=key=>(withTree?'orchard-circuit.pilot-tree.':'orchard-circuit.')+key
 const reduceMotion=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')
 const view={tab:'Seeds',key:'corn',selected:null,move:null,hover:null,theme:'noon',
-  zoom:1,panX:0,panY:0,turn:0,pause:false,focus:false,sound:false,alwaysCart:false,cartReduced:!!reduceMotion?.matches,unlocked:0,book:'',tutorialSeen:{},saveStatus:'Autosaves on this device.'}
+  zoom:1,panX:0,panY:0,turn:0,pause:false,focus:false,sound:false,unlocked:0,book:'',tutorialSeen:{},saveStatus:'Autosaves on this device.'}
 const render=renderer(canvas,(w,h)=>{
   const c=document.createElement('canvas');c.width=w;c.height=h;return c
 })
@@ -4766,7 +4766,6 @@ function toast(text){
 }
 function update(){
   frame=snapshot(farm)
-  view.cartReduced=!view.alwaysCart&&!!reduceMotion?.matches
   if(campaign(farm)&&farm.land===parcelsFor(farm).length)view.unlocked=Math.max(view.unlocked,routeMaps.indexOf(farm.map)+1)
   refresh(farm,view)
 }
@@ -4774,7 +4773,7 @@ function center(){
   Object.assign(view,{zoom:1,panX:0,panY:0,hover:null})
 }
 function clear(){
-  Object.assign(view,{key:null,move:null,moveMode:false,moveDraft:null,forceCart:false,selected:null,hover:null})
+  Object.assign(view,{key:null,move:null,moveMode:false,moveDraft:null,selected:null,hover:null})
 }
 function openBook(page){
   view.book=page
@@ -4849,7 +4848,6 @@ try{
   view.unlocked=Number(localStorage.getItem(pref('route')))||0
   active=localStorage.getItem(pref('active'))||'orchard'
   view.turn=(Number(localStorage.getItem(pref('turn')))||0)&3
-  view.alwaysCart=localStorage.getItem(pref('always-cart'))==='1'
   const seen=JSON.parse(localStorage.getItem(pref('tutorial-seen'))||'{}')
   if(seen&&typeof seen==='object'&&!Array.isArray(seen))view.tutorialSeen=seen
 }catch{}
@@ -4871,28 +4869,26 @@ function choose(k){
   else view.key=k
   openBook('')
 }
-function animateMove(origin,from,to,force){
+function animateMove(origin,from,to){
   if(!origin||!from||(from.x===to.x&&from.y===to.y))return
-  if(force||view.alwaysCart||!reduceMotion?.matches){
-    const d=builds[origin.kind]
-    movingCarts.set(origin.id,{from,to,w:d.w,h:d.h,elapsed:0,duration:Math.min(3400,2250+Math.hypot(to.x-from.x,to.y-from.y)*60)})
-    toast('Moving '+nameOf(farm,origin.kind)+' by cart')
-  }else toast('Moved · Reduce Motion is on')
+  const d=builds[origin.kind]
+  movingCarts.set(origin.id,{from,to,w:d.w,h:d.h,elapsed:0,duration:Math.min(3400,2250+Math.hypot(to.x-from.x,to.y-from.y)*60)})
+  toast('Moving '+nameOf(farm,origin.kind)+' by cart')
 }
-function startMove(o,force=false){
+function startMove(o){
   if(farm.pendingMove){clear();view.moveMode=true;return}
   const error=immovable(farm,o)
   if(error){toast(error);return}
-  clear();view.moveMode=true;view.move=o.id;view.forceCart=force
+  clear();view.moveMode=true;view.move=o.id
 }
 function confirmMove(){
   const o=byId(farm,view.move),to=view.moveDraft
   if(!o||!to)return
-  const from={x:o.x,y:o.y},force=view.forceCart
-  if(!command({type:'move',id:o.id,...to,cart:force}))return
+  const from={x:o.x,y:o.y}
+  if(!command({type:'move',id:o.id,...to}))return
   clear()
   if(farm.pendingMove){view.moveMode=true;toast('Move queued · waiting for helpers')}
-  else animateMove(o,from,to,force)
+  else animateMove(o,from,to)
   save()
 }
 function tap(t,quiet){
@@ -4959,10 +4955,6 @@ function handle(action){
     case 'pause':view.pause=!view.pause;save();break
     case 'focus':view.focus=!view.focus;if(campaign(farm))farm.focusGrowth=view.focus;view.pause=false;save();break
     case 'sound':view.sound=!view.sound;enableSound(view.sound);break
-    case 'cart-motion':
-      view.alwaysCart=!view.alwaysCart
-      try{localStorage.setItem(pref('always-cart'),view.alwaysCart?'1':'0')}catch{}
-      break
     case 'theme':view.theme=view.theme==='noon'?'dusk':'noon';break
     case 'center':center();break
     case 'rotate':
@@ -5010,7 +5002,7 @@ function handle(action){
     case 'export':download();break
     case 'import':upload();break
     case 'restore':restore();break
-    case 'move':case 'move-cart':startMove(byId(farm,view.selected),type==='move-cart');break
+    case 'move':startMove(byId(farm,view.selected));break
     case 'move-mode':clear();view.moveMode=true;break
     case 'confirm-move':confirmMove();break
     case 'cancel-move':if(command({type:'cancel-move'})){clear();save();toast('Move canceled')}break
@@ -5129,7 +5121,7 @@ function overlay(now){
     for(const [id,trip] of movingCarts){
       const progress=cartProgress(trip,now)
       if(progress>=1)movingCarts.delete(id)
-      else model.moves.set(id,{...movePose(trip.from,trip.to,(progress-.12)/.78),to:trip.to,w:trip.w,h:trip.h})
+      else model.moves.set(id,{...movePose(trip.from,trip.to,(progress-.12)/.78,!model.reduceMotion),to:trip.to,w:trip.w,h:trip.h})
     }
   }
   if(key===(campaign(farm)?'wheat':'corn')&&!farm.total&&!farm.objects.some(o=>o.crop===key)){
@@ -5183,7 +5175,7 @@ function loop(now){
     const from=origin&&{x:origin.x,y:origin.y}
     advance(farm,Math.floor(acc));acc%=1
     if(pending&&!farm.pendingMove){
-      if(origin?.x===pending.x&&origin?.y===pending.y)animateMove(origin,from,pending,pending.cart)
+      if(origin?.x===pending.x&&origin?.y===pending.y)animateMove(origin,from,pending)
       else toast('Move canceled · destination no longer clear')
       if(view.moveMode&&!view.move)clear()
       save()
