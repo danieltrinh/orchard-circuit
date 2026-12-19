@@ -1,5 +1,9 @@
 # Orchard Circuit changelog
 
+## December 18, 2026 · Clover’s first day
+
+Clover, the terracotta caretaker, now appears in the main game. He walks in four directions with distance-timed footsteps and a trailing sprout, waters with a can, bends to pick crops, hands off produce crates, and hammers during construction. At rest he blinks and stretches. Reduced motion keeps the work poses without the cyclic flourishes. The farm simulation, saves and archived games are unchanged.
+
 ## December 18, 2026 · Pilot-based progression
 
 The main game again uses the Pilot map, animated farmhands, tool tray, illustrated tutorial, rotation, move controls and paid choice of adjoining parcels. The Field Crops tree adds XP-funded blueprints, a Farm Stand that sells produce for Coins, and fuel-free bots. Radish, Lettuce and Barley start open; later crop names and icons are revealed when unlocked. The Pilot and earlier Field Crops prototype keep their own saves.

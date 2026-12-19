@@ -1874,295 +1874,8 @@ function pen(c){
 return {ink,wood,cream,light,palettes,palette,rand,pen}
 })()
 
-// art/land.mjs
-const module14=(()=>{
-const {rand,cream,ink,wood}=module13
-const TW=32
-const TH=24
-function cloud(p,x,y,n){
-  const {oval,r}=p
-  for(let i=0;i<n;i++){
-    oval('#ffedcc',x+i*10,y,13,4+i%3*3)
-    oval('#fffadf',x+i*10,y-2,12,3+i%3*3)
-  }
-  r('#fff4d3',x-20,y+4,n*10+30,2)
-}
-function mill(p,x,y,t){
-  const {r,line,oval}=p
-  r('#7f6253',x-6,y-20,13,21);r('#fce1ac',x-5,y-20,8,20)
-  for(let i=0;i<9;i++)r('#bd6540',x-i,y-28+i,2*i+1,1)
-  r('#844a40',x-1,y-7,4,8)
-  for(let i=0;i<4;i++){
-    const a=t*.45+i*Math.PI/2,u=Math.cos(a),v=Math.sin(a)
-    for(let j=-1;j<=3;j++)line(j===-1?'#97705a':'#fff2bc',x+u*6-j*v,y-18+v*6+j*u,x+u*18-j*v,y-18+v*18+j*u)
-    line('#885446',x,y-18,x+u*17,y-18+v*17)
-  }
-  oval('#a65c41',x,y-18,2,2)
-}
-function vista(p,P,W,H,h,t){
-  const {r,oval,c,line}=p
-  const grad=c.createLinearGradient(0,0,0,h)
-  grad.addColorStop(0,P.sky[0]);grad.addColorStop(1,P.sky[1]);r(grad,0,0,W,H)
-  const sx=W*.62
-  oval('#fff6bd',sx,h*.37,12,12)
-  for(let i=0;i<8;i++)cloud(p,(i*123+t*(1+i%3)*.7)%(W+110)-55,h*(.16+i%4*.14),3+i%4)
-  for(let i=0;i<3;i++){
-    const col=[P.far,P.hill,P.back][i]
-    for(let x=0;x<W;x+=2){
-      const z=h*(.62+i*.15)+Math.sin(x*.028+2*i)*(12-3*i)+Math.cos(x*.069+i)*3+Math.sin(x*.012)*4
-      r(col,x,Math.min(h,z),2,h+20)
-      if(i===2)oval(col,x,z-2,3,3+Math.floor(2*Math.sin(x*3)))
-    }
-  }
-  r(P.shore,0,h,W,8);r('#90c95d',0,h,W,2)
-  mill(p,W*.39,Math.max(40,h-2),t)
-  for(let x=2;x<W;x+=13){
-    const y=h+Math.round(Math.sin(x*.04)*3)
-    if(Math.abs(x-W*.39)>20){
-      oval(P.shore,x,y-4,8,6);oval('#7fb355',x-1,y-7,6,4)
-      r('#b6d060',x-3,y-10,4,1)
-    }
-  }
-  for(let i=0;i<4;i++){
-    const x=W*.48+i*9+Math.sin(t*.15)*16,y=h*.34+Math.sin(t+i)*1.5+(i%2)*4
-    for(let j of [-1,1])line('#45666a',x,y,x+j*2,y-1-Math.round(Math.sin(t*4+i)))
-  }
-  r(P.water,0,h+6,W,H);r(P.wave,0,h+6,W,2)
-  const random=rand(71)
-  for(let i=0;i<W*H/800;i++){
-    const x=random()*W,y=h+9+random()*(H-h)
-    r(i%5===1?P.foam:P.wave,x+Math.sin(t*.85+i)*4,y,2+random()*9)
-    if(i%8===0)r(P.wave,x+6,y+2,4)
-  }
-}
-function tree(p,P,x,y,size=1,seed=47){
-  const {r,oval,line,move}=p
-  const [a,b,c,d]=P.leaf,random=rand(seed+478)
-  move(x,y,()=>{
-    oval('#44643f55',1,0,13,3)
-    r('#583938',-4,-28,8,29);r('#a86940',-3,-21,3,21)
-    line('#583938',-1,-7,-8,-17,2);r('#593934',-6,0,12,2)
-    for(let j=0;j<size;j++){
-      for(const [u,v,w] of [[-9,-18,10],[9,-19,10],[0,-23,12],[-7,-29,9],[6,-30,10],[0,-37,8]]){
-        const k=v-j*12
-        oval(a,u,k,w+1,w-1);oval(b,u,k-2,w,w-2);oval(c,u-1,k-4,w-1,w-4)
-        oval(d,u-2,k-6,w-4,2)
-        for(let i=0;i<10;i++)r(i%2?c:b,u+random()*14-7,k-5+random()*9,2,2)
-      }
-    }
-    for(let i=0;i<25;i++){
-      const u=random()*30-15,v=-17-random()*(size*10+8)
-      r(i%3?d:c,u,v,2,1)
-    }
-    if(seed%3===1)for(let i=0;i<6;i++){
-      const u=random()*25-13,v=-15-random()*18
-      oval('#b54130',u,v,2,2);r('#ffc55b',u-1,v-1,2)
-    }
-  })
-}
-function blossoms(p,x,y,color=cream){
-  const {r}=p
-  r('#4e933e',x,y,1,4);r('#649d39',x-2,y+1,2,1)
-  r(color,x-2,y-1,5,1);r(color,x-1,y-2,3,3);r('#ffad34',x,y-1)
-}
-function fence(p,x,y,width){
-  const {r,box}=p
-  for(const k of [4,9]){
-    r('#825034',x,y-k,width,4);r('#eda65e',x,y-k,width,2);r('#ffe8a3',x,y-k,width)
-  }
-  for(let i=0;i<=width;i+=16){
-    box('#bf7440',x+i-2,y-12,5,14,'#744831');r('#ffcc78',x+i-1,y-11,2,11);r(cream,x+i-1,y-11,3)
-  }
-}
-function rim(p,P,x,y,w,h){
-  const {r,oval}=p
-  for(const [color,dy,extra] of [[P.wave,7,5],[P.foam,7,2],['#774436',5,1],['#b7713d',4,0],['#edaa51',2,0],['#507736',0,0],[P.shade,-2,0],[P.grass,-4,0]]){
-    const b=8+extra
-    r(color,x-b,y+dy,w+b*2,h)
-    r(color,x,y+dy-b,w,h+b*2)
-    for(const u of [x,x+w])for(const v of [y,y+h])oval(color,u,v+dy,b,b)
-  }
-}
-function land(p,P,s){
-  const {r,oval,box}=p, {left,right,bottom}=s.area
-  const x=left*TW,w=(right-left)*TW,h=7*TH
-  if(s.plots)for(const plot of s.plots)rim(p,P,plot.x*TW,plot.y*TH,plot.w*TW,plot.h*TH)
-  else rim(p,P,x,0,w,h)
-  if(!s.plots&&bottom>7)rim(p,P,s.land===6?x:0,h,(s.land===6?22:s.land===5?17:12)*TW,4*TH)
-  for(const tile of s.tiles){
-    const u=tile.x*TW,v=tile.y*TH,random=rand(9405+tile.x*7121+tile.y*3021)
-    if(tile.type==='wild')continue
-    r(P.grass,u,v,TW,TH)
-    for(let j=0;j<15;j++){
-      const a=u+random()*29,b=v+random()*22
-      r(j%3?P.hi:P.low,a,b,1+random()*3)
-      if(j%4===0)r(P.low,a+1,b-1)
-    }
-    if(random()<.46)for(let j=0;j<3;j++)blossoms(p,u+5+random()*20,v+5+random()*14,[cream,'#ffcf42','#fff0bd','#fa9375'][j%2+Math.floor(random()*2)])
-    if(tile.type==='rock'){
-      oval('#536265',u+15,v+14,15,10);oval('#8d9b91',u+15,v+11,14,9);oval('#c2c9ab',u+11,v+7,9,4)
-    }
-    if(tile.type==='water'){r(P.water,u,v,TW,TH);r(P.wave,u+3,v+4,11);r(P.foam,u+12,v+18,9)}
-  }
-  // Flagstones connect the three landmarks and trace the edge of the garden.
-  const rng=rand(17)
-  for(const [x0,y0,n,dx,dy] of [[75,82,7,8,0],[109,84,6,0,7],[81,126,30,8,0],[318,96,5,0,7]]){
-    for(let i=0;i<n;i++){
-      const a=x0+i*dx,b=y0+i*dy
-      oval('#f3d487',a,b-1,9,7)
-      for(let j=0;j<13;j++)r(j%2?'#deb568':'#ffe1a1',a+rng()*17-8,b+rng()*13-7,2)
-    }
-  }
-  for(let i=0;i<22;i++){
-    const u=7+rng()*365,v=rng()*8-7
-    oval(P.shade,u,v+1,5,3);oval(P.low,u,v,4,3)
-    if(i%2)blossoms(p,u,v,'#ffd451')
-  }
-  fence(p,6,6,96);fence(p,278,6,96)
-  // Plantings along the fence line are ornamental and yield to construction.
-  for(const [a,b] of [[6,15],[20,21],[86,13],[306,14],[361,21],[374,15],[10,162],[33,166],[349,164],[375,162]]){
-    for(let j=0;j<6;j++){
-      const u=a+rng()*19-10,v=b+rng()*7-4
-      oval('#3e813f',u,v,5,3);oval('#79b542',u-1,v-2,4,3);r('#c5d958',u-2,v-4,3)
-      blossoms(p,u,v-3,j%2?'#ff7654':'#fff5b2')
-    }
-    r('#378741',a,b-17,2,16)
-    oval('#4f9836',a-3,b-6,3,2);oval('#569e34',a+3,b-9,3,2)
-    oval('#e89424',a,b-17,5,5);oval('#ffdd32',a,b-18,5,4)
-    oval('#994725',a,b-18,3,3);r('#6d3628',a-1,b-18,3,2)
-  }
-  fence(p,5,165,48);fence(p,331,165,48)
-  for(const [a,b] of [[14,20],[365,21],[12,151],[370,151]]){
-    for(let j=0;j<7;j++)blossoms(p,a+rng()*18-9,b+rng()*12-6,j%3?cream:'#ff8568')
-  }
-}
-function fringe(p,P,s,W,H,view,t){
-  const {oval,r}=p
-  const random=rand(44)
-  // Tiny outlying islands frame the playable bank.
-  for(const side of [-1,1]){
-    const edge=side<0?s.area.left*TW:(s.area.right)*TW
-    for(let i=0;i<4;i++){
-      const x=edge+side*(88+random()*31),y=12+i*66
-      oval(P.wave,x,y+7,66,45);oval(P.shore,x,y+4,65,45);oval(P.grass,x,y,65,45)
-      for(let j=0;j<8;j++){
-        const a=x+random()*90-45,b=y-20+j*8
-        if(j%3)tree(p,P,a,b,1+j%2,i*8+j)
-        else blossoms(p,a,b,'#fff1be')
-      }
-    }
-    for(let i=0;i<12;i++){
-      const x=edge+side*(20+random()*39),y=random()*173+Math.sin(t+i)
-      oval('#267e74',x,y+1,4,2);oval('#89c853',x,y,4,2)
-      r(P.water,x+1,y,4)
-      if(i%4===0){oval('#ec7196',x,y-2,2,1);r('#ffdeee',x-1,y-4,2,2)}
-    }
-  }
-}
-
-return {TW,TH,vista,tree,blossoms,fence,land,fringe}
-})()
-
-// art/pasture.mjs
-const module15=(()=>{
-const INK = '#2c2420';
-const COW_PATCHES = [[-0.30, -0.25, 0.24, 0.16, 0.2], [-0.14, -0.12, 0.17, 0.14, -0.2], [-0.52, 0.05, 0.16, 0.14, 0.3], [0.18, -0.04, 0.18, 0.15, -0.3]];
-const SHEEP_WOOL = [[-0.57, -0.08, 0.12, 0], [-0.36, 0.02, 0.21, 0], [-0.10, 0.04, 0.23, 0], [0.16, 0.03, 0.22, 0], [0.34, -0.01, 0.19, 0], [-0.40, -0.14, 0.20, 1], [-0.17, -0.23, 0.23, 1], [0.10, -0.24, 0.23, 1], [0.30, -0.17, 0.20, 1]];
-
-function paint(ctx, fill, stroke) { if (fill) { ctx.fillStyle = fill; ctx.fill(); } if (stroke) ctx.stroke(); }
-function ell(ctx, x, y, rx, ry, fill, stroke = true, rot = 0) { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2); paint(ctx, fill, stroke); }
-
-function box(ctx, x, y, w, h, r, fill, stroke = true) {
-  const k = Math.min(r, w * 0.5, h * 0.5), x2 = x + w, y2 = y + h;
-  ctx.beginPath(); ctx.moveTo(x + k, y);
-  ctx.arcTo(x2, y, x2, y2, k); ctx.arcTo(x2, y2, x, y2, k);
-  ctx.arcTo(x, y2, x, y, k); ctx.arcTo(x, y, x2, y, k); ctx.closePath();
-  paint(ctx, fill, stroke);
-}
-
-function puffs(ctx, pts, s, yOff, lw, hi, lo) {
-  ctx.lineWidth = lw * 2;
-  for (const [x, y, r] of pts) ell(ctx, x * s, y * s + yOff, r * s, r * s, 0, true);
-  ctx.lineWidth = lw;
-  for (const [x, y, r, top] of pts) ell(ctx, x * s, y * s + yOff, r * s, r * s, top ? hi : lo, false);
-}
-
-function drawLegs(ctx, s, bodyY, rest, stride, lA, lB, xs, nearCol, farCol, hoof) {
-  if (rest) { for (const [x, c] of [[xs[0] + 0.08, farCol], [xs[2] + 0.04, nearCol], [xs[3] - 0.04, nearCol]]) box(ctx, x * s, 0.38 * s, 0.23 * s, 0.13 * s, 0.06 * s, hoof || c); return; }
-  const w = (hoof ? 0.18 : 0.16) * s, h = 0.42 * s, st = stride * 0.12;
-  for (const [lx, dy, col] of [[xs[0] - st, -0.04 - lA * 0.06, farCol], [xs[1] + st, -0.04 - lB * 0.06, farCol], [xs[2] + st, -lB * 0.06, nearCol], [xs[3] - st, -lA * 0.06, nearCol]]) {
-    const x = lx * s - w * 0.5, y = (0.08 + dy) * s + bodyY;
-    box(ctx, x, y, w, h, w * 0.4, col, false);
-    if (hoof) box(ctx, x, y + h - 0.11 * s, w, 0.11 * s, w * 0.35, hoof, false);
-    box(ctx, x, y, w, h, w * 0.4, 0, true);
-  }
-}
-
-function drawCow(ctx, s, lw, rest, graze, p, bodyY, bob) {
-  const swish = Math.sin(p * 1.4) * 0.06 * s;
-  ctx.beginPath(); ctx.moveTo(-0.58 * s, -0.16 * s + bodyY); ctx.quadraticCurveTo(-0.74 * s, -0.02 * s + bodyY, -0.69 * s + swish, 0.14 * s + bodyY); ctx.stroke();
-  ell(ctx, -0.69 * s + swish, 0.16 * s + bodyY, 0.06 * s, 0.08 * s, '#3c322e');
-  const hx = (graze ? 0.65 : rest ? 0.56 : 0.58) * s, hy = (graze ? 0.13 : rest ? -0.07 : -0.23) * s + bodyY + bob;
-  ctx.beginPath(); ctx.moveTo(0.36 * s, -0.10 * s + bodyY); ctx.lineTo(hx, hy);
-  ctx.lineWidth = 0.28 * s + lw * 2; ctx.stroke();
-  ctx.strokeStyle = '#f6ecd8'; ctx.lineWidth = 0.28 * s; ctx.stroke(); ctx.strokeStyle = INK; ctx.lineWidth = lw;
-  box(ctx, -0.60 * s, -0.39 * s + bodyY, 1.22 * s, 0.62 * s, 0.22 * s, '#f6ecd8', false);
-  ctx.save(); ctx.clip(); ctx.fillStyle = '#e5d6b8'; ctx.fillRect(-0.62 * s, 0.10 * s + bodyY, 1.26 * s, 0.18 * s);
-  for (const [px, py, rx, ry, rot] of COW_PATCHES) ell(ctx, px * s, py * s + bodyY, rx * s, ry * s, '#3c322e', false, rot);
-  ctx.restore(); box(ctx, -0.60 * s, -0.39 * s + bodyY, 1.22 * s, 0.62 * s, 0.22 * s, 0, true);
-  ctx.save(); ctx.translate(hx, hy); ctx.rotate(graze ? 0.62 : rest ? 0.16 : 0.05);
-  ell(ctx, 0.04 * s, -0.15 * s, 0.12 * s, 0.055 * s, '#e2d2b4', true, -0.35);
-  for (const [x0, x1, tx] of [[-0.10, -0.03, -0.16], [0.04, 0.11, 0.14]]) {
-    ctx.beginPath(); ctx.moveTo(x0 * s, -0.15 * s); ctx.quadraticCurveTo(tx * s, -0.26 * s, tx * s, -0.30 * s);
-    ctx.lineTo(x1 * s, -0.16 * s); ctx.closePath(); paint(ctx, '#dfd0ae', true);
-  }
-  box(ctx, -0.20 * s, -0.17 * s, 0.37 * s, 0.32 * s, 0.12 * s, '#f6ecd8', false);
-  ctx.save(); ctx.clip(); ell(ctx, -0.10 * s, -0.12 * s, 0.16 * s, 0.13 * s, '#3c322e', false, -0.2); ctx.restore();
-  box(ctx, -0.20 * s, -0.17 * s, 0.37 * s, 0.32 * s, 0.12 * s, 0, true);
-  box(ctx, 0.08 * s, -0.04 * s, 0.23 * s, 0.22 * s, 0.09 * s, '#f0b3b3');
-  ell(ctx, 0.17 * s, 0.08 * s, 0.022 * s, 0.024 * s, '#8c4c52', false); ell(ctx, 0.24 * s, 0.07 * s, 0.022 * s, 0.024 * s, '#8c4c52', false);
-  ell(ctx, -0.16 * s, -0.09 * s, 0.13 * s, 0.06 * s, '#f6ecd8', true, 0.22); ell(ctx, -0.15 * s, -0.08 * s, 0.07 * s, 0.028 * s, '#eab0ae', false, 0.22);
-  if (rest) { ctx.beginPath(); ctx.arc(0.05 * s, -0.05 * s, 0.042 * s, 0.2, Math.PI - 0.2); ctx.stroke(); }
-  else ell(ctx, 0.04 * s, -0.05 * s, 0.036 * s, 0.038 * s, INK, false);
-  ctx.restore();
-}
-
-function drawSheep(ctx, s, lw, rest, graze, bodyY, bob) {
-  puffs(ctx, graze ? [...SHEEP_WOOL, [0.44, 0.03, 0.15, 1]] : SHEEP_WOOL, s, bodyY, lw, '#f7f2e6', '#e6ddcc');
-  ctx.strokeStyle = '#ddd2be';
-  for (const [cx, cy] of [[-0.20, -0.10], [0.06, -0.13]]) { ctx.beginPath(); ctx.arc(cx * s, cy * s + bodyY, 0.08 * s, 0.3, 2.3); ctx.stroke(); }
-  ctx.strokeStyle = INK; ctx.save();
-  ctx.translate((graze ? 0.63 : rest ? 0.52 : 0.55) * s, (graze ? 0.19 : rest ? 0.02 : -0.14) * s + bodyY + bob);
-  ctx.rotate(graze ? 0.55 : rest ? 0.14 : 0.12);
-  ell(ctx, 0.06 * s, -0.11 * s, 0.15 * s, 0.08 * s, '#2d2928', true, -0.35);
-  ell(ctx, 0.02 * s, 0.02 * s, 0.23 * s, 0.18 * s, '#3e3938', true, 0.14); ell(ctx, 0.17 * s, 0.06 * s, 0.065 * s, 0.055 * s, '#534c4b', false);
-  ell(ctx, -0.12 * s, -0.02 * s, 0.17 * s, 0.085 * s, '#3e3938', true, -0.45); ell(ctx, -0.11 * s, -0.01 * s, 0.10 * s, 0.04 * s, '#6e6260', false, -0.45);
-  puffs(ctx, [[-0.08, -0.15, 0.10, 1], [0.04, -0.16, 0.095, 1]], s, 0, lw, '#f7f2e6', '#e6ddcc');
-  if (rest) { ctx.strokeStyle = '#c8c0b4'; ctx.beginPath(); ctx.arc(0.10 * s, -0.02 * s, 0.042 * s, 0.2, Math.PI - 0.2); ctx.stroke(); }
-  else { ell(ctx, 0.10 * s, -0.02 * s, 0.042 * s, 0.042 * s, '#f5efe2', false); ell(ctx, 0.115 * s, -0.02 * s, 0.022 * s, 0.022 * s, '#1b1716', false); }
-  ctx.restore();
-}
-
-function drawPastureAnimal(ctx, species, cx, cy, scale, facing, pose, phase) {
-  if (!ctx) return;
-  const s = Math.max(4, Number(scale) || 14), p = Number.isFinite(phase) ? phase : 0;
-  const graze = pose === 'graze', rest = pose === 'rest', walk = !graze && !rest, isCow = species === 'cow';
-  const stride = walk ? Math.sin(p) : 0, lA = walk ? Math.max(0, Math.cos(p)) : 0, lB = walk ? Math.max(0, -Math.cos(p)) : 0;
-  const bodyY = walk ? -Math.abs(stride) * 0.04 * s : rest ? 0.23 * s + Math.sin(p * 0.5) * 0.012 * s : 0.03 * s;
-  const bob = graze ? Math.sin(p * 2) * 0.025 * s : walk ? stride * 0.02 * s : 0, lw = Math.max(1, s * 0.09);
-  ctx.save(); ctx.translate(cx, cy); if (facing === 'left') ctx.scale(-1, 1);
-  ctx.lineWidth = lw; ctx.strokeStyle = INK; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  ell(ctx, 0, 0.50 * s, (rest ? 0.72 : 0.64) * s, 0.17 * s, 'rgba(30, 42, 24, 0.24)', false);
-  drawLegs(ctx, s, bodyY, rest, stride, lA, lB, isCow ? [-0.46, 0.22, -0.24, 0.42] : [-0.40, 0.18, -0.20, 0.36], isCow ? '#efe2c8' : '#3e3938', isCow ? '#d2c3a8' : '#292525', isCow ? '#39302c' : null);
-  if (isCow) drawCow(ctx, s, lw, rest, graze, p, bodyY, bob); else drawSheep(ctx, s, lw, rest, graze, bodyY, bob);
-  ctx.restore();
-}
-
-return {drawPastureAnimal}
-})()
-
 // art/produce.mjs
-const module16=(()=>{
+const module14=(()=>{
 const {cream,ink,wood}=module13
 const greens=['#24573d','#50982e','#acd743']
 function leaves(p,x,y,n=1){
@@ -2438,13 +2151,475 @@ function icon(p,k,x=0,y=0){
 return {fruitColors,fruit,campaignPlant,bed,drop,icon}
 })()
 
-// art/village.mjs
+// art/clover.mjs
+const module15=(()=>{
+// Render-only character rig. Distances are measured in logical screen pixels.
+const {fruit}=module14
+const TAU=Math.PI*2
+const clamp=(x,lo=0,hi=1)=>Math.max(lo,Math.min(hi,x))
+const cycle=x=>((x%1)+1)%1
+const ease=x=>x*x*(3-2*x)
+const bell=(x,a,b)=>Math.sin(Math.PI*clamp((x-a)/(b-a)))
+const walkStep=26
+function cloverTravel(prev,q,t){
+ if(!prev||t<prev.time)return {x:q.x,y:q.y,time:t,distance:0}
+ const delta=Math.hypot(q.x-prev.x,q.y-prev.y)
+ return {x:q.x,y:q.y,time:t,distance:delta>90?0:prev.distance+delta}
+}
+// During support, the boot travels backward relative to the torso at exactly
+// the torso's forward speed. The opposite boot lifts and swings forward.
+function cloverFoot(direction,phase,offset=0,stride=walkStep){
+ const p=cycle(phase+offset),support=.55, reach=stride*support/2
+ if(p<support)return {forward:direction*(reach-stride*p),lift:0}
+ const swing=(p-support)/(1-support)
+ return {forward:direction*(-reach+2*reach*ease(swing)),lift:Math.sin(Math.PI*swing)*5}
+}
+function cloverPose(w,direction='south',distance=0,t=0,motion=true){
+ const j=w.job,moving=Math.abs((w.x??0)-(w.px??0))+Math.abs((w.y??0)-(w.py??0))>.0001
+ const carrying=!!j?.picked
+ const doing=j?.work>0||w.animProgress>0
+ const actions={water:'water',harvest:'pick',build:'build',refill:'refill',press:'collect',seed:'pick'}
+ const action=moving?(carrying?'carry':'walk'):carrying?'unload':doing?(actions[j.kind]||'idle'):'idle'
+ const step=moving&&motion,phase=cycle(distance/walkStep)
+ const walkBob=step?.8+.8*Math.cos(2*TAU*phase):0
+ const work=motion?clamp(w.animProgress??(doing?Math.max(j.work/5,.32):.1)):.46
+ const idleBeat=cycle((t+.43)/8)
+ const stretch=motion&&!j&&!moving?bell(idleBeat,.79,.95):0
+ const dip=action==='pick'?7*bell(work,.05,.87):action==='collect'?3*bell(work,.05,.88):
+   action==='unload'?3*bell(work,0,1):action==='refill'?4*bell(work,0,.94):action==='water'?1.6*bell(work,0,1):0
+ const flick=step?Math.sin(TAU*(phase-.16))*2.8:motion?Math.sin(t*2)*.9+dip*.18:0
+ const legs=step?[cloverFoot(1,phase),cloverFoot(1,phase,.5)]:[{forward:0,lift:0},{forward:0,lift:0}]
+ return {direction,phase,legs,action,carrying,item:j?.item,work,motion,step,
+   lift:walkBob-dip+stretch*.5,swing:step?Math.cos(TAU*phase)*4.3:0,
+   flick,blink:motion&&!moving&&!j&&cycle(t/3.6)>.95,stretch}
+}
+const ink='#3b2b2b',shade='#753e2e',clay='#c66c44',glaze='#e3945d',shine='#fabb7c',pale='#ffe2a3'
+const boots='#50392f',sole='#2d2726',linen='#eee0b4',linenShade='#c8aa80'
+const apron='#647540',apronDark='#3d5536',apronLight='#a0a25c',moss='#858b48'
+function foot(p,x,y,side,front){
+ const {r,box}=p
+ box(front?boots:'#654c3b',x-3+(side?0:-1),y-5,side?8:7,7,ink)
+ r(front?'#aa7a58':'#826348',x-2,y-4,4,1)
+ r(sole,x-2,y,side?7:5,2)
+ if(!side)r(front?'#bc8960':'#997650',x-1,y-2,3,1)
+ if(side)r(front?'#956649':'#7c5845',x+1,y-2,4,2)
+}
+function can(p,x,y,tilt,pouring,pose){
+ const {r,box,line}=p
+ box('#67a4ad',x-4,y-3,9,7,ink)
+ r('#b4dbd9',x-2,y-2,5,2)
+ line('#294b4f',x-4,y,x-6,y-4,2);r('#91bdba',x-7,y-5,3,2)
+ line(ink,x+3,y,x+8,y-1+tilt,3);line('#a3cfd0',x+3,y-1,x+8,y-2+tilt,2)
+ r('#d1e7d9',x+8,y-2+tilt,2,3)
+ if(pouring){
+  for(let i=0;i<(pose.motion?4:2);i++){
+   const f=pose.motion?cycle(pose.work*2+i/4):i*.33+.1
+   r(i%2?'#9edee0':'#d4f5e7',x+9+f*5,y+tilt+f*f*11,2,f>.5?2:1)
+  }
+ }
+}
+function crate(p,x,y,item,filled){
+ const {box,r,move}=p
+ if(filled&&item)move(x,y-3,()=>{p.c.scale(.51,.51);fruit(p,item)})
+ box('#bc8753',x-7,y,15,8,ink)
+ r('#e5b878',x-7,y,15,2);r('#846647',x-6,y+4,13,1)
+ r('#edbd78',x-5,y+2,2,5);r('#edbd78',x+4,y+2,2,5)
+}
+function drawClover(p,pose){
+ const {r,box,oval,line,move}=p
+ const {direction,action}=pose,side=direction==='east'||direction==='west',back=direction==='north'
+ const flip=direction==='west',L=pose.lift
+ oval('#293a2a59',0,1,10,3)
+ const step=(i)=>{
+   const leg=pose.legs[i],travel=leg.forward,footLift=leg.lift
+   const x=side?travel+(i?1:-1):i?4:-4
+   const y=(side?(i?0:-2):(back?-1:1)*travel)-footLift
+   return {x,y}
+ }
+ move(0,0,()=>{
+   for(const i of [0,1]){
+    const {x,y}=step(i),hip=side?i?2:-3:i?4:-4
+    const knee=(x+hip)/2
+    line(ink,hip,-10-L,knee,-6+y*.33,5)
+    line(ink,knee,-6+y*.33,x-1,y-4,5)
+    line(i?shade:'#9e543c',hip+1,-9-L,knee+1,-5+y*.33,3)
+    line(i?clay:'#ab654b',knee+1,-5+y*.33,x,y-3,3)
+    foot(p,x,y,side,i===1)
+   }
+   move(0,-L,()=>{
+     const work=pose.work
+     const gather=action==='pick',watering=action==='water',refill=action==='refill'
+     const holding=pose.carrying||action==='collect'
+     const striking=action==='build'
+     const bodyLean=gather?Math.round(3*bell(work,0,1)):watering?1:0
+     const arm=(sign,reach,raise,far=false)=>{
+       const a=side?(far?1:-5):sign*7
+       const ex=a+(side?reach*.55:sign*2),ey=-15+raise*.46
+       const hx=a+(side?reach:sign*2+reach*.42),hy=-12+raise
+       line(ink,a,-19,ex,ey,6);line(far?linenShade:linen,a+1,-18,ex+1,ey,4)
+       r('#f2e7c4',ex+1,ey-1,3,1)
+       line(ink,ex,ey,hx,hy,5);line(far?shade:clay,ex+1,ey+1,hx+1,hy+1,3)
+       box(far?clay:glaze,hx-1,hy-1,5,5,ink);r(shine,hx+1,hy,2,1)
+       return {x:hx+1,y:hy+1}
+     }
+     arm(-1,holding?8:watering?7:gather?7:-pose.swing,holding?-3:watering?0:gather?5:-pose.stretch*7,true)
+     move(bodyLean,0,()=>{
+       box(linen,-7,-22,15,12,ink)
+       r(linenShade,-5,-14,11,3);r('#fff1cb',-4,-20,8,1)
+       box(apronDark,-7,-17,15,9,ink);r(apron,-5,-16,11,7);r(apronLight,-4,-15,8,1)
+       r(apronDark,-8,-10,17,2);r('#313c2e',-7,-8,15,1)
+       r('#84934e',-6,-10,4,1)
+       line('#3d5536',-5,-22,-4,-15,2);line('#82924e',-4,-21,-3,-16)
+       line('#3d5536',5,-22,4,-15,2)
+       if(back){line('#a0a25c',-5,-20,5,-15);line('#a0a25c',5,-20,-5,-15);r('#adb46c',-1,-14,3,2)}
+       else{
+        r('#edbc6f',-4,-17,2,2);r('#edbc6f',4,-17,2,2)
+        box('#738148',-3,-13,8,5,'#405737');r('#a7a864',-2,-12,5,1)
+        r('#4c603d',1,-10,2,1)
+       }
+     })
+     const hand=arm(1,holding?12:watering?14:refill?9:gather?13:striking?12:pose.swing,
+      holding?(action==='unload'?Math.round(6*work-2):-3):watering?1:refill?5:gather?6:striking?Math.round(-10+13*ease(work)):-pose.stretch*9)
+     if(watering||refill)can(p,side?hand.x+1:9,hand.y+1,watering?Math.round(2+pose.work*2):0,watering,pose)
+     if(holding)crate(p,side?hand.x-2:0,hand.y+1,pose.item,pose.carrying)
+     if(gather){
+       if(pose.motion&&work>.57&&work<.84&&pose.item)move(hand.x+2,hand.y-2,()=>{p.c.scale(.45,.45);fruit(p,pose.item)})
+       else r('#9b643d',hand.x+2,hand.y+3,2,2)
+     }
+     if(striking){
+       line(ink,hand.x,hand.y,hand.x+4,hand.y-8,2);line('#d6a071',hand.x+1,hand.y,hand.x+5,hand.y-7)
+       box('#8b9a9b',hand.x+2,hand.y-11,7,4,ink)
+       if(pose.motion&&work>.75)r(pale,hand.x+8,hand.y-8,2,2)
+     }
+     const head=side?1+bodyLean:bodyLean,headY=-28+(gather?1:0)
+     move(head,headY,()=>{
+       // Layered terracotta, thick lip and a deeply shaded hollow.
+       const w=side?20:22,half=w/2
+       box(shade,-half,-8,w,12,ink)
+       r(ink,-half+2,3,w-4,2);r(ink,-half+4,5,w-8,2)
+       r(clay,-half+1,-6,w-2,8);r(clay,-half+2,2,w-4,2)
+       r('#ad5539',-half+4,4,w-8,2)
+       r(glaze,-half+3,-5,w-7,7);r(glaze,-half+4,2,w-10,1)
+       r(shine,-half+3,-4,2,4);r('#e2a174',-half+5,-5,4,1)
+       r('#b65b3e',half-4,-4,2,6);r('#c66c44',-half+5,4,4,1)
+       oval(ink,0,-8,half,4);oval(glaze,0,-9,half-1,3)
+       oval(shade,0,-9,half-3,2);oval('#4e322d',0,-9,half-5,1)
+       r(shine,-half+2,-8,6,1);r('#e2a378',-half+3,-6,7,1)
+       r('#7e7844',-half+1,-1,3,4);r(moss,-half+2,0,3,2);r('#ac9f5c',-half+3,-1,1,2)
+       if(!back){
+        const eye=side?[4]:[-4,3],h=pose.blink?1:4
+        for(const x of eye){box('#452e2d',x-1,-2,4,5,shade);r('#392928',x,-1,2,h);if(!pose.blink)r(pale,x,0,1,2)}
+        if(!pose.blink){r('#efaf80',side?7:6,2,2,1);if(!side)r('#efaf80',-7,2,2,1);r(shade,side?6:-1,3,2,1)}
+       }else{r('#b7583b',2,-4,2,6);r(shine,-4,-4,1,2);r('#9c8b51',4,3,3,2)}
+       const dx=(back?-1:1)*pose.flick
+       const sx=back?-3:3,ex=sx+3+dx
+       line('#455c35',sx,-9,ex,-17,2)
+       line('#8c9a48',sx+1,-10,ex+1,-17)
+       oval('#465d37',ex+3,-17,4,2);oval('#91a355',ex+3,-18,3,1)
+       oval('#597342',ex-2,-20,3,2);r('#bfd675',ex-3,-21,3,1)
+       r('#b6c466',ex+3,-18,2,1)
+     })
+   })
+ },flip)
+}
+
+return {cloverTravel,cloverFoot,cloverPose,drawClover}
+})()
+
+// art/land.mjs
+const module16=(()=>{
+const {rand,cream,ink,wood}=module13
+const TW=32
+const TH=24
+function cloud(p,x,y,n){
+  const {oval,r}=p
+  for(let i=0;i<n;i++){
+    oval('#ffedcc',x+i*10,y,13,4+i%3*3)
+    oval('#fffadf',x+i*10,y-2,12,3+i%3*3)
+  }
+  r('#fff4d3',x-20,y+4,n*10+30,2)
+}
+function mill(p,x,y,t){
+  const {r,line,oval}=p
+  r('#7f6253',x-6,y-20,13,21);r('#fce1ac',x-5,y-20,8,20)
+  for(let i=0;i<9;i++)r('#bd6540',x-i,y-28+i,2*i+1,1)
+  r('#844a40',x-1,y-7,4,8)
+  for(let i=0;i<4;i++){
+    const a=t*.45+i*Math.PI/2,u=Math.cos(a),v=Math.sin(a)
+    for(let j=-1;j<=3;j++)line(j===-1?'#97705a':'#fff2bc',x+u*6-j*v,y-18+v*6+j*u,x+u*18-j*v,y-18+v*18+j*u)
+    line('#885446',x,y-18,x+u*17,y-18+v*17)
+  }
+  oval('#a65c41',x,y-18,2,2)
+}
+function vista(p,P,W,H,h,t){
+  const {r,oval,c,line}=p
+  const grad=c.createLinearGradient(0,0,0,h)
+  grad.addColorStop(0,P.sky[0]);grad.addColorStop(1,P.sky[1]);r(grad,0,0,W,H)
+  const sx=W*.62
+  oval('#fff6bd',sx,h*.37,12,12)
+  for(let i=0;i<8;i++)cloud(p,(i*123+t*(1+i%3)*.7)%(W+110)-55,h*(.16+i%4*.14),3+i%4)
+  for(let i=0;i<3;i++){
+    const col=[P.far,P.hill,P.back][i]
+    for(let x=0;x<W;x+=2){
+      const z=h*(.62+i*.15)+Math.sin(x*.028+2*i)*(12-3*i)+Math.cos(x*.069+i)*3+Math.sin(x*.012)*4
+      r(col,x,Math.min(h,z),2,h+20)
+      if(i===2)oval(col,x,z-2,3,3+Math.floor(2*Math.sin(x*3)))
+    }
+  }
+  r(P.shore,0,h,W,8);r('#90c95d',0,h,W,2)
+  mill(p,W*.39,Math.max(40,h-2),t)
+  for(let x=2;x<W;x+=13){
+    const y=h+Math.round(Math.sin(x*.04)*3)
+    if(Math.abs(x-W*.39)>20){
+      oval(P.shore,x,y-4,8,6);oval('#7fb355',x-1,y-7,6,4)
+      r('#b6d060',x-3,y-10,4,1)
+    }
+  }
+  for(let i=0;i<4;i++){
+    const x=W*.48+i*9+Math.sin(t*.15)*16,y=h*.34+Math.sin(t+i)*1.5+(i%2)*4
+    for(let j of [-1,1])line('#45666a',x,y,x+j*2,y-1-Math.round(Math.sin(t*4+i)))
+  }
+  r(P.water,0,h+6,W,H);r(P.wave,0,h+6,W,2)
+  const random=rand(71)
+  for(let i=0;i<W*H/800;i++){
+    const x=random()*W,y=h+9+random()*(H-h)
+    r(i%5===1?P.foam:P.wave,x+Math.sin(t*.85+i)*4,y,2+random()*9)
+    if(i%8===0)r(P.wave,x+6,y+2,4)
+  }
+}
+function tree(p,P,x,y,size=1,seed=47){
+  const {r,oval,line,move}=p
+  const [a,b,c,d]=P.leaf,random=rand(seed+478)
+  move(x,y,()=>{
+    oval('#44643f55',1,0,13,3)
+    r('#583938',-4,-28,8,29);r('#a86940',-3,-21,3,21)
+    line('#583938',-1,-7,-8,-17,2);r('#593934',-6,0,12,2)
+    for(let j=0;j<size;j++){
+      for(const [u,v,w] of [[-9,-18,10],[9,-19,10],[0,-23,12],[-7,-29,9],[6,-30,10],[0,-37,8]]){
+        const k=v-j*12
+        oval(a,u,k,w+1,w-1);oval(b,u,k-2,w,w-2);oval(c,u-1,k-4,w-1,w-4)
+        oval(d,u-2,k-6,w-4,2)
+        for(let i=0;i<10;i++)r(i%2?c:b,u+random()*14-7,k-5+random()*9,2,2)
+      }
+    }
+    for(let i=0;i<25;i++){
+      const u=random()*30-15,v=-17-random()*(size*10+8)
+      r(i%3?d:c,u,v,2,1)
+    }
+    if(seed%3===1)for(let i=0;i<6;i++){
+      const u=random()*25-13,v=-15-random()*18
+      oval('#b54130',u,v,2,2);r('#ffc55b',u-1,v-1,2)
+    }
+  })
+}
+function blossoms(p,x,y,color=cream){
+  const {r}=p
+  r('#4e933e',x,y,1,4);r('#649d39',x-2,y+1,2,1)
+  r(color,x-2,y-1,5,1);r(color,x-1,y-2,3,3);r('#ffad34',x,y-1)
+}
+function fence(p,x,y,width){
+  const {r,box}=p
+  for(const k of [4,9]){
+    r('#825034',x,y-k,width,4);r('#eda65e',x,y-k,width,2);r('#ffe8a3',x,y-k,width)
+  }
+  for(let i=0;i<=width;i+=16){
+    box('#bf7440',x+i-2,y-12,5,14,'#744831');r('#ffcc78',x+i-1,y-11,2,11);r(cream,x+i-1,y-11,3)
+  }
+}
+function rim(p,P,x,y,w,h){
+  const {r,oval}=p
+  for(const [color,dy,extra] of [[P.wave,7,5],[P.foam,7,2],['#774436',5,1],['#b7713d',4,0],['#edaa51',2,0],['#507736',0,0],[P.shade,-2,0],[P.grass,-4,0]]){
+    const b=8+extra
+    r(color,x-b,y+dy,w+b*2,h)
+    r(color,x,y+dy-b,w,h+b*2)
+    for(const u of [x,x+w])for(const v of [y,y+h])oval(color,u,v+dy,b,b)
+  }
+}
+function land(p,P,s){
+  const {r,oval,box}=p, {left,right,bottom}=s.area
+  const x=left*TW,w=(right-left)*TW,h=7*TH
+  if(s.plots)for(const plot of s.plots)rim(p,P,plot.x*TW,plot.y*TH,plot.w*TW,plot.h*TH)
+  else rim(p,P,x,0,w,h)
+  if(!s.plots&&bottom>7)rim(p,P,s.land===6?x:0,h,(s.land===6?22:s.land===5?17:12)*TW,4*TH)
+  for(const tile of s.tiles){
+    const u=tile.x*TW,v=tile.y*TH,random=rand(9405+tile.x*7121+tile.y*3021)
+    if(tile.type==='wild')continue
+    r(P.grass,u,v,TW,TH)
+    for(let j=0;j<15;j++){
+      const a=u+random()*29,b=v+random()*22
+      r(j%3?P.hi:P.low,a,b,1+random()*3)
+      if(j%4===0)r(P.low,a+1,b-1)
+    }
+    if(random()<.46)for(let j=0;j<3;j++)blossoms(p,u+5+random()*20,v+5+random()*14,[cream,'#ffcf42','#fff0bd','#fa9375'][j%2+Math.floor(random()*2)])
+    if(tile.type==='rock'){
+      oval('#536265',u+15,v+14,15,10);oval('#8d9b91',u+15,v+11,14,9);oval('#c2c9ab',u+11,v+7,9,4)
+    }
+    if(tile.type==='water'){r(P.water,u,v,TW,TH);r(P.wave,u+3,v+4,11);r(P.foam,u+12,v+18,9)}
+  }
+  // Flagstones connect the three landmarks and trace the edge of the garden.
+  const rng=rand(17)
+  for(const [x0,y0,n,dx,dy] of [[75,82,7,8,0],[109,84,6,0,7],[81,126,30,8,0],[318,96,5,0,7]]){
+    for(let i=0;i<n;i++){
+      const a=x0+i*dx,b=y0+i*dy
+      oval('#f3d487',a,b-1,9,7)
+      for(let j=0;j<13;j++)r(j%2?'#deb568':'#ffe1a1',a+rng()*17-8,b+rng()*13-7,2)
+    }
+  }
+  for(let i=0;i<22;i++){
+    const u=7+rng()*365,v=rng()*8-7
+    oval(P.shade,u,v+1,5,3);oval(P.low,u,v,4,3)
+    if(i%2)blossoms(p,u,v,'#ffd451')
+  }
+  fence(p,6,6,96);fence(p,278,6,96)
+  // Plantings along the fence line are ornamental and yield to construction.
+  for(const [a,b] of [[6,15],[20,21],[86,13],[306,14],[361,21],[374,15],[10,162],[33,166],[349,164],[375,162]]){
+    for(let j=0;j<6;j++){
+      const u=a+rng()*19-10,v=b+rng()*7-4
+      oval('#3e813f',u,v,5,3);oval('#79b542',u-1,v-2,4,3);r('#c5d958',u-2,v-4,3)
+      blossoms(p,u,v-3,j%2?'#ff7654':'#fff5b2')
+    }
+    r('#378741',a,b-17,2,16)
+    oval('#4f9836',a-3,b-6,3,2);oval('#569e34',a+3,b-9,3,2)
+    oval('#e89424',a,b-17,5,5);oval('#ffdd32',a,b-18,5,4)
+    oval('#994725',a,b-18,3,3);r('#6d3628',a-1,b-18,3,2)
+  }
+  fence(p,5,165,48);fence(p,331,165,48)
+  for(const [a,b] of [[14,20],[365,21],[12,151],[370,151]]){
+    for(let j=0;j<7;j++)blossoms(p,a+rng()*18-9,b+rng()*12-6,j%3?cream:'#ff8568')
+  }
+}
+function fringe(p,P,s,W,H,view,t){
+  const {oval,r}=p
+  const random=rand(44)
+  // Tiny outlying islands frame the playable bank.
+  for(const side of [-1,1]){
+    const edge=side<0?s.area.left*TW:(s.area.right)*TW
+    for(let i=0;i<4;i++){
+      const x=edge+side*(88+random()*31),y=12+i*66
+      oval(P.wave,x,y+7,66,45);oval(P.shore,x,y+4,65,45);oval(P.grass,x,y,65,45)
+      for(let j=0;j<8;j++){
+        const a=x+random()*90-45,b=y-20+j*8
+        if(j%3)tree(p,P,a,b,1+j%2,i*8+j)
+        else blossoms(p,a,b,'#fff1be')
+      }
+    }
+    for(let i=0;i<12;i++){
+      const x=edge+side*(20+random()*39),y=random()*173+Math.sin(t+i)
+      oval('#267e74',x,y+1,4,2);oval('#89c853',x,y,4,2)
+      r(P.water,x+1,y,4)
+      if(i%4===0){oval('#ec7196',x,y-2,2,1);r('#ffdeee',x-1,y-4,2,2)}
+    }
+  }
+}
+
+return {TW,TH,vista,tree,blossoms,fence,land,fringe}
+})()
+
+// art/pasture.mjs
 const module17=(()=>{
+const INK = '#2c2420';
+const COW_PATCHES = [[-0.30, -0.25, 0.24, 0.16, 0.2], [-0.14, -0.12, 0.17, 0.14, -0.2], [-0.52, 0.05, 0.16, 0.14, 0.3], [0.18, -0.04, 0.18, 0.15, -0.3]];
+const SHEEP_WOOL = [[-0.57, -0.08, 0.12, 0], [-0.36, 0.02, 0.21, 0], [-0.10, 0.04, 0.23, 0], [0.16, 0.03, 0.22, 0], [0.34, -0.01, 0.19, 0], [-0.40, -0.14, 0.20, 1], [-0.17, -0.23, 0.23, 1], [0.10, -0.24, 0.23, 1], [0.30, -0.17, 0.20, 1]];
+
+function paint(ctx, fill, stroke) { if (fill) { ctx.fillStyle = fill; ctx.fill(); } if (stroke) ctx.stroke(); }
+function ell(ctx, x, y, rx, ry, fill, stroke = true, rot = 0) { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2); paint(ctx, fill, stroke); }
+
+function box(ctx, x, y, w, h, r, fill, stroke = true) {
+  const k = Math.min(r, w * 0.5, h * 0.5), x2 = x + w, y2 = y + h;
+  ctx.beginPath(); ctx.moveTo(x + k, y);
+  ctx.arcTo(x2, y, x2, y2, k); ctx.arcTo(x2, y2, x, y2, k);
+  ctx.arcTo(x, y2, x, y, k); ctx.arcTo(x, y, x2, y, k); ctx.closePath();
+  paint(ctx, fill, stroke);
+}
+
+function puffs(ctx, pts, s, yOff, lw, hi, lo) {
+  ctx.lineWidth = lw * 2;
+  for (const [x, y, r] of pts) ell(ctx, x * s, y * s + yOff, r * s, r * s, 0, true);
+  ctx.lineWidth = lw;
+  for (const [x, y, r, top] of pts) ell(ctx, x * s, y * s + yOff, r * s, r * s, top ? hi : lo, false);
+}
+
+function drawLegs(ctx, s, bodyY, rest, stride, lA, lB, xs, nearCol, farCol, hoof) {
+  if (rest) { for (const [x, c] of [[xs[0] + 0.08, farCol], [xs[2] + 0.04, nearCol], [xs[3] - 0.04, nearCol]]) box(ctx, x * s, 0.38 * s, 0.23 * s, 0.13 * s, 0.06 * s, hoof || c); return; }
+  const w = (hoof ? 0.18 : 0.16) * s, h = 0.42 * s, st = stride * 0.12;
+  for (const [lx, dy, col] of [[xs[0] - st, -0.04 - lA * 0.06, farCol], [xs[1] + st, -0.04 - lB * 0.06, farCol], [xs[2] + st, -lB * 0.06, nearCol], [xs[3] - st, -lA * 0.06, nearCol]]) {
+    const x = lx * s - w * 0.5, y = (0.08 + dy) * s + bodyY;
+    box(ctx, x, y, w, h, w * 0.4, col, false);
+    if (hoof) box(ctx, x, y + h - 0.11 * s, w, 0.11 * s, w * 0.35, hoof, false);
+    box(ctx, x, y, w, h, w * 0.4, 0, true);
+  }
+}
+
+function drawCow(ctx, s, lw, rest, graze, p, bodyY, bob) {
+  const swish = Math.sin(p * 1.4) * 0.06 * s;
+  ctx.beginPath(); ctx.moveTo(-0.58 * s, -0.16 * s + bodyY); ctx.quadraticCurveTo(-0.74 * s, -0.02 * s + bodyY, -0.69 * s + swish, 0.14 * s + bodyY); ctx.stroke();
+  ell(ctx, -0.69 * s + swish, 0.16 * s + bodyY, 0.06 * s, 0.08 * s, '#3c322e');
+  const hx = (graze ? 0.65 : rest ? 0.56 : 0.58) * s, hy = (graze ? 0.13 : rest ? -0.07 : -0.23) * s + bodyY + bob;
+  ctx.beginPath(); ctx.moveTo(0.36 * s, -0.10 * s + bodyY); ctx.lineTo(hx, hy);
+  ctx.lineWidth = 0.28 * s + lw * 2; ctx.stroke();
+  ctx.strokeStyle = '#f6ecd8'; ctx.lineWidth = 0.28 * s; ctx.stroke(); ctx.strokeStyle = INK; ctx.lineWidth = lw;
+  box(ctx, -0.60 * s, -0.39 * s + bodyY, 1.22 * s, 0.62 * s, 0.22 * s, '#f6ecd8', false);
+  ctx.save(); ctx.clip(); ctx.fillStyle = '#e5d6b8'; ctx.fillRect(-0.62 * s, 0.10 * s + bodyY, 1.26 * s, 0.18 * s);
+  for (const [px, py, rx, ry, rot] of COW_PATCHES) ell(ctx, px * s, py * s + bodyY, rx * s, ry * s, '#3c322e', false, rot);
+  ctx.restore(); box(ctx, -0.60 * s, -0.39 * s + bodyY, 1.22 * s, 0.62 * s, 0.22 * s, 0, true);
+  ctx.save(); ctx.translate(hx, hy); ctx.rotate(graze ? 0.62 : rest ? 0.16 : 0.05);
+  ell(ctx, 0.04 * s, -0.15 * s, 0.12 * s, 0.055 * s, '#e2d2b4', true, -0.35);
+  for (const [x0, x1, tx] of [[-0.10, -0.03, -0.16], [0.04, 0.11, 0.14]]) {
+    ctx.beginPath(); ctx.moveTo(x0 * s, -0.15 * s); ctx.quadraticCurveTo(tx * s, -0.26 * s, tx * s, -0.30 * s);
+    ctx.lineTo(x1 * s, -0.16 * s); ctx.closePath(); paint(ctx, '#dfd0ae', true);
+  }
+  box(ctx, -0.20 * s, -0.17 * s, 0.37 * s, 0.32 * s, 0.12 * s, '#f6ecd8', false);
+  ctx.save(); ctx.clip(); ell(ctx, -0.10 * s, -0.12 * s, 0.16 * s, 0.13 * s, '#3c322e', false, -0.2); ctx.restore();
+  box(ctx, -0.20 * s, -0.17 * s, 0.37 * s, 0.32 * s, 0.12 * s, 0, true);
+  box(ctx, 0.08 * s, -0.04 * s, 0.23 * s, 0.22 * s, 0.09 * s, '#f0b3b3');
+  ell(ctx, 0.17 * s, 0.08 * s, 0.022 * s, 0.024 * s, '#8c4c52', false); ell(ctx, 0.24 * s, 0.07 * s, 0.022 * s, 0.024 * s, '#8c4c52', false);
+  ell(ctx, -0.16 * s, -0.09 * s, 0.13 * s, 0.06 * s, '#f6ecd8', true, 0.22); ell(ctx, -0.15 * s, -0.08 * s, 0.07 * s, 0.028 * s, '#eab0ae', false, 0.22);
+  if (rest) { ctx.beginPath(); ctx.arc(0.05 * s, -0.05 * s, 0.042 * s, 0.2, Math.PI - 0.2); ctx.stroke(); }
+  else ell(ctx, 0.04 * s, -0.05 * s, 0.036 * s, 0.038 * s, INK, false);
+  ctx.restore();
+}
+
+function drawSheep(ctx, s, lw, rest, graze, bodyY, bob) {
+  puffs(ctx, graze ? [...SHEEP_WOOL, [0.44, 0.03, 0.15, 1]] : SHEEP_WOOL, s, bodyY, lw, '#f7f2e6', '#e6ddcc');
+  ctx.strokeStyle = '#ddd2be';
+  for (const [cx, cy] of [[-0.20, -0.10], [0.06, -0.13]]) { ctx.beginPath(); ctx.arc(cx * s, cy * s + bodyY, 0.08 * s, 0.3, 2.3); ctx.stroke(); }
+  ctx.strokeStyle = INK; ctx.save();
+  ctx.translate((graze ? 0.63 : rest ? 0.52 : 0.55) * s, (graze ? 0.19 : rest ? 0.02 : -0.14) * s + bodyY + bob);
+  ctx.rotate(graze ? 0.55 : rest ? 0.14 : 0.12);
+  ell(ctx, 0.06 * s, -0.11 * s, 0.15 * s, 0.08 * s, '#2d2928', true, -0.35);
+  ell(ctx, 0.02 * s, 0.02 * s, 0.23 * s, 0.18 * s, '#3e3938', true, 0.14); ell(ctx, 0.17 * s, 0.06 * s, 0.065 * s, 0.055 * s, '#534c4b', false);
+  ell(ctx, -0.12 * s, -0.02 * s, 0.17 * s, 0.085 * s, '#3e3938', true, -0.45); ell(ctx, -0.11 * s, -0.01 * s, 0.10 * s, 0.04 * s, '#6e6260', false, -0.45);
+  puffs(ctx, [[-0.08, -0.15, 0.10, 1], [0.04, -0.16, 0.095, 1]], s, 0, lw, '#f7f2e6', '#e6ddcc');
+  if (rest) { ctx.strokeStyle = '#c8c0b4'; ctx.beginPath(); ctx.arc(0.10 * s, -0.02 * s, 0.042 * s, 0.2, Math.PI - 0.2); ctx.stroke(); }
+  else { ell(ctx, 0.10 * s, -0.02 * s, 0.042 * s, 0.042 * s, '#f5efe2', false); ell(ctx, 0.115 * s, -0.02 * s, 0.022 * s, 0.022 * s, '#1b1716', false); }
+  ctx.restore();
+}
+
+function drawPastureAnimal(ctx, species, cx, cy, scale, facing, pose, phase) {
+  if (!ctx) return;
+  const s = Math.max(4, Number(scale) || 14), p = Number.isFinite(phase) ? phase : 0;
+  const graze = pose === 'graze', rest = pose === 'rest', walk = !graze && !rest, isCow = species === 'cow';
+  const stride = walk ? Math.sin(p) : 0, lA = walk ? Math.max(0, Math.cos(p)) : 0, lB = walk ? Math.max(0, -Math.cos(p)) : 0;
+  const bodyY = walk ? -Math.abs(stride) * 0.04 * s : rest ? 0.23 * s + Math.sin(p * 0.5) * 0.012 * s : 0.03 * s;
+  const bob = graze ? Math.sin(p * 2) * 0.025 * s : walk ? stride * 0.02 * s : 0, lw = Math.max(1, s * 0.09);
+  ctx.save(); ctx.translate(cx, cy); if (facing === 'left') ctx.scale(-1, 1);
+  ctx.lineWidth = lw; ctx.strokeStyle = INK; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ell(ctx, 0, 0.50 * s, (rest ? 0.72 : 0.64) * s, 0.17 * s, 'rgba(30, 42, 24, 0.24)', false);
+  drawLegs(ctx, s, bodyY, rest, stride, lA, lB, isCow ? [-0.46, 0.22, -0.24, 0.42] : [-0.40, 0.18, -0.20, 0.36], isCow ? '#efe2c8' : '#3e3938', isCow ? '#d2c3a8' : '#292525', isCow ? '#39302c' : null);
+  if (isCow) drawCow(ctx, s, lw, rest, graze, p, bodyY, bob); else drawSheep(ctx, s, lw, rest, graze, bodyY, bob);
+  ctx.restore();
+}
+
+return {drawPastureAnimal}
+})()
+
+// art/village.mjs
+const module18=(()=>{
 const {livestockPose}=module1
-const {drawPastureAnimal}=module15
+const {drawPastureAnimal}=module17
 const {ink,wood,cream,light}=module13
-const {fruit,icon,drop}=module16
-const {tree,fence,blossoms}=module14
+const {fruit,icon,drop}=module14
+const {tree,fence,blossoms}=module16
 const {builds,berries}=module4
 const roofs={
   home:['#933438','#d64632','#ff8045'],inn:['#88334d','#cc5370','#ff9388'],
@@ -2823,7 +2998,7 @@ return {structure,character}
 })()
 
 // art/farmhands.mjs
-const module18=(()=>{
+const module19=(()=>{
 // Original screen-upright pixel sprites. No simulation state is written here.
 const edge='#303242'
 const pale='#fff1ca'
@@ -3115,13 +3290,13 @@ return {residentArt,travelGait,residentSprite,utilitySprite,axialSprite}
 })()
 
 // art/parity.mjs
-const module19=(()=>{
+const module20=(()=>{
 // Independently drawn sprites for the reference-play campaign. This layer only reads render snapshots.
 const {rand}=module13
-const {TW,TH}=module14
+const {TW,TH}=module16
 const {builds}=module4
-const {fruit}=module16
-const {residentSprite,utilitySprite,axialSprite,travelGait}=module18
+const {fruit}=module14
+const {residentSprite,utilitySprite,axialSprite,travelGait}=module19
 
 const metal=['#273140','#4c5c72','#71869a','#a3b5c8','#d9dfe3']
 const colors={seedstation:'#b58cde',spray:'#73bbd4',pick:'#f0ce74',haul:'#a4ce7a',feed:'#f2b28a',muck:'#d69eb3',soil:'#b3cf9a',bee:'#e9c583'}
@@ -3435,13 +3610,14 @@ return {parityVista,parityFringe,parityLand,parityStructure,workerPose,parityWor
 })()
 
 // art/render.mjs
-const module20=(()=>{
+const module21=(()=>{
+const {drawClover,cloverPose,cloverTravel}=module15
 const {pen,palette,cream,ink}=module13
-const {TW,TH,vista,fringe,land}=module14
-const {structure,character}=module17
-const {parityVista,parityFringe,parityLand,parityStructure,parityWorker}=module19
-const {fruit,bed,icon}=module16
-const {residentArt}=module18
+const {TW,TH,vista,fringe,land}=module16
+const {structure,character}=module18
+const {parityVista,parityFringe,parityLand,parityStructure,parityWorker}=module20
+const {fruit,bed,icon}=module14
+const {residentArt}=module19
 const {builds,crops,berries,campaign}=module4
 const {interpolate}=module12
 const registry={vista,fringe,land,structure,fruit,bed,icon,palette,
@@ -3521,6 +3697,10 @@ function groundArt(p,art,P,s,v,t){
 function drawIcon(ctx,key,size,art=registry){
   const p=pen(ctx),P=art.palette('noon','vale')
   ctx.save()
+  if(key==='clover'){
+    ctx.translate(Math.round(size/2),Math.round(size*.92));ctx.scale(size/58,size/58)
+    drawClover(p,cloverPose({},'south',0,0,false));ctx.restore();return
+  }
   const resident=key==='caretaker'?'home':key.startsWith('resident-')?key.slice(9):null
   if(resident==='home'||Object.hasOwn(residentArt,resident)){
     ctx.translate(Math.round(size/2),Math.round(size*.94))
@@ -3615,7 +3795,7 @@ function cart(p,x,y,pose,width){
     r('#e2c891',u+Math.round(Math.cos(pose.progress*45)*2),y+Math.round(Math.sin(pose.progress*45)*2),2)
   }
 }
-function scene(p,art,P,s,v,ui,t,alpha,background,headings){
+function scene(p,art,P,s,v,ui,t,alpha,background,headings,gaits){
   if(ui.reduceMotion)s={...s,reduceMotion:true}
   art.vista(p,P,v.W,v.H,v.horizon,t)
   p.move(v.x,v.y,()=>{
@@ -3642,10 +3822,19 @@ function scene(p,art,P,s,v,ui,t,alpha,background,headings){
         p.move(x,y-12,()=>art.bed(p,o,t))
       }else elements.push({y:y-3,draw:()=>p.move(x,y-5,()=>art.structure(p,P,o,t,s))})
     }
+    const founder=s.fieldTree?s.workers[0]?.id:null
     for(const w of s.workers){
       const pos=interpolate(w,alpha),q=point(v,pos.x+.5,pos.y+.5),x=q.x,y=q.y+.2*TH
       const direction=workerDirection(w,v.turn,headings)
-      elements.push({y:y+12,draw:()=>p.move(x,y,()=>art.character(p,w,t,!ui.reduceMotion,direction))})
+      if(w.id===founder){
+        const travel=cloverTravel(gaits?.get(w.id),q,t)
+        gaits?.set(w.id,travel)
+        const j=w.job,o=j&&s.objects.find(o=>o.id===(j.picked?j.target:j.source))
+        const duration=j?.picked?2:j?.kind==='build'?o?.build||6:j?.kind==='water'?5:4
+        const animProgress=j?(j.work+alpha)/duration:0
+        const pose=cloverPose({...w,animProgress},direction,travel.distance,t,!ui.reduceMotion)
+        elements.push({y:y+12,draw:()=>p.move(x,y,()=>drawClover(p,pose))})
+      }else elements.push({y:y+12,draw:()=>p.move(x,y,()=>art.character(p,w,t,!ui.reduceMotion,direction))})
     }
     elements.sort((a,b)=>a.y-b.y).forEach(e=>e.draw())
     if(ui.suggest&&!ui.hover?.valid){
@@ -3685,7 +3874,8 @@ function scene(p,art,P,s,v,ui,t,alpha,background,headings){
 // Canvas creation is supplied by the host, so the same draw path works in tests.
 function renderer(canvas,surface,providedArt){
   let cache,stamp='',lastTime=-1
-  const headings=new Map()
+  const headings=new Map(),gaits=new Map()
+  let lastTurn=-1,lastMap
   const ctx=canvas.getContext('2d',{alpha:false}),p=pen(ctx)
   return (s,v,ui,t,alpha)=>{
     if(canvas.width!==v.W||canvas.height!==v.H){canvas.width=v.W;canvas.height=v.H}
@@ -3703,13 +3893,15 @@ function renderer(canvas,surface,providedArt){
       base.move(v.x,v.y,()=>groundArt(base,art,P,s,v,t))
       stamp=code
     }
-    if(s.time<lastTime)headings.clear()
+    if(s.time<lastTime||lastMap!==s.map){headings.clear();gaits.clear()}
+    if(lastTurn!==v.turn)gaits.clear()
+    lastTurn=v.turn;lastMap=s.map
     lastTime=s.time
     if(headings.size>s.workers.length+6){
       const living=new Set(s.workers.map(w=>w.id))
       for(const id of headings.keys())if(!living.has(id))headings.delete(id)
     }
-    scene(p,art,P,s,v,ui,t,alpha,cache,headings)
+    scene(p,art,P,s,v,ui,t,alpha,cache,headings,gaits)
   }
 }
 
@@ -3717,7 +3909,7 @@ return {registry,referenceRegistry,workerDirection,camera,worldToScreen,tileAt,d
 })()
 
 // ui/save.mjs
-const module21=(()=>{
+const module22=(()=>{
 const {blueprints,fieldCrops}=module0
 const {livestock,PRODUCT_CAPACITY}=module1
 const {preview}=module8
@@ -3856,18 +4048,19 @@ return {slot,CATCHUP,encode,decode,catchUp,write}
 })()
 
 // ui/story.mjs
-const module22=(()=>{
+const module23=(()=>{
 const {campaign}=module4
 
 function founderName(s){
  const name=s.workers?.[0]?.name
+ if(s.fieldTree&&(!name||name==='Bramble'||name==='Rusty'))return 'Clover'
  return campaign(s)&&name==='Rusty'?'Bramble':name||(campaign(s)?'Bramble':'Pip')
 }
 function storyPages(s){
  const name=founderName(s)
  return [
-  {title:'A Place to Stay',open:true,art:'caretaker',need:'Start farming',body:`After years of fixing machinery for other people, ${name} trades his spotless workshop for a worn-out farm. The cottage light still works. The rest can wait until morning.`},
-  s.fieldTree?{title:'First Morning at the Stand',open:s.soldProduce>0,art:'farm-stand',need:'Sell your first produce',body:'Bramble sets the first basket on the stand. By the time he comes back with a second, someone has already taken it home.'}:{title:'A Light of Our Own',open:s.batches>0,art:'press',need:'Make your first batch of biofuel',body:'Three crops tumble into the converter. It flickers, then glows. For the first time, the farm can power something it grew itself.'},
+  {title:'A Place to Stay',open:true,art:s.fieldTree?'clover':'caretaker',need:'Start farming',body:`After years of fixing machinery for other people, ${name} trades his spotless workshop for a worn-out farm. The cottage light still works. The rest can wait until morning.`},
+  s.fieldTree?{title:'First Morning at the Stand',open:s.soldProduce>0,art:'farm-stand',need:'Sell your first produce',body:`${name} sets the first basket on the stand. By the time the next basket arrives, someone has already taken it home.`}:{title:'A Light of Our Own',open:s.batches>0,art:'press',need:'Make your first batch of biofuel',body:'Three crops tumble into the converter. It flickers, then glows. For the first time, the farm can power something it grew itself.'},
   {title:'A Hand with the Watering',open:s.records.bots>0,art:'spray',need:'Finish building your first bot',body:`Someone else carries the water today. ${name} sits on the porch long enough to notice what the field sounds like when there’s no rush.`},
   {title:'Beyond the Fence',open:s.land>1,art:'sun',need:'Buy your first expansion plot',body:`The old fence comes down, revealing good soil on the other side. ${name} leaves a strip of wildflowers where the fence used to stand.`}
  ]
@@ -3877,11 +4070,11 @@ return {founderName,storyPages}
 })()
 
 // ui/tutorial.mjs
-const module23=(()=>{
+const module24=(()=>{
 const {builds,campaign,nameOf,parcelsFor,referenceResidents}=module4
 const {ready}=module6
 const {locked,price}=module8
-const {founderName}=module22
+const {founderName}=module23
 
 function tutorialSteps(worker,seed,converter,parts,fuel){
  return [
@@ -3903,7 +4096,7 @@ const homeRoles={
 }
 function homeBenefit(s,key){
  const main=campaign(s),[label,detail]=homeRoles[key],resident=main?referenceResidents[key]:builds[key].who
- const field={inn:'Helps Bramble with watering, harvesting, construction and deliveries.',shop:'Collects produce from storage and brings it to the Farm Stand. Bot upgrades are available from each station.',studio:'Helps build projects and unlocks decorations in Garden.',hall:'Helps pick crops.'}
+ const field={inn:'Helps '+founderName(s)+' with watering, harvesting, construction and deliveries.',shop:'Collects produce from storage and brings it to the Farm Stand. Bot upgrades are available from each station.',studio:'Helps build projects and unlocks decorations in Garden.',hall:'Helps pick crops.'}
  return {label:s.fieldTree&&key==='shop'?'Produce delivery':label,resident,body:resident+' moves in when construction finishes. '+(s.fieldTree&&field[key]?field[key]:main?detail:builds[key].info)}
 }
 const categoryLessons={Seeds:'plant',Build:'build',Bots:'automate',Homes:'homes',Garden:'garden',Land:'land',Look:'inspect'}
@@ -3913,7 +4106,8 @@ function tutorialDeck(s){
  if(s.fieldTree){
    intro[0].art[0][1]='Radish seeds'
    intro[0].body='Choose Radish, Lettuce, or Barley and tap an empty brown bed. Drag across empty beds to sow a row.'
-   intro[1].body='Bramble automatically waters and harvests. Each harvest gives XP. Produce delivered to the Farm Stand earns Coins.'
+   intro[1].art[0][0]='clover'
+   intro[1].body=founderName(s)+' automatically waters and harvests. Each harvest gives XP. Produce delivered to the Farm Stand earns Coins.'
    intro[2]={title:'Unlock the Water Bot',art:[['sun','Earn XP'],['spray','Unlock Water Bot'],['well','Build near water']],body:'Tap the XP counter to open the tree. Spend 6 XP on the Water Bot blueprint, then buy a station with Coins from the Bots tab. It needs no fuel.'}
  }
  const deck=[
@@ -3976,21 +4170,21 @@ return {tutorialSteps,homeBenefit,categoryLessons,tutorialDeck,unreadTutorials}
 })()
 
 // ui/view.mjs
-const module24=(()=>{
+const module25=(()=>{
 const {blueprints,blueprintLock,currentTier,fieldCrops,isParked,tierNames}=module0
 const {livestock,adoptionCosts,PRODUCT_CAPACITY}=module1
-const {residentArt}=module18
+const {residentArt}=module19
 const {seedingStatus}=module9
 const {ownedParcels,parcelChoices}=module5
 const {fuelFloor,fuelMinimum,fuelRate,saleCapacity}=module7
-const {storyPages,founderName}=module22
-const {categoryLessons,homeBenefit,tutorialDeck,unreadTutorials}=module23
+const {storyPages,founderName}=module23
+const {categoryLessons,homeBenefit,tutorialDeck,unreadTutorials}=module24
 const {builds,crops,berries,parcelsFor,maps,badges,priorities,jobs,HZ,canVisit,campaign,routeMaps,seedKeys,nameOf,referenceJobs}=module4
 const {byId,ready,inventory,radius,maxPower,goalRequirements,waterNeed,thirsty,batchFuel,fuelWeight,growTicks,yieldOf,ripe,used,priceCharge,canCapacity}=module6
 const {available,price,harvestNeed,locked,upgradeCost,immovable}=module8
 const {describe}=module12
 const {pollinator,pressState}=module10
-const {drawIcon}=module20
+const {drawIcon}=module21
 
 const el=id=>document.getElementById(id)
 const escapeText=str=>String(str).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
@@ -4030,7 +4224,7 @@ function put(id,html){
 function quest(s){
   if(s.fieldTree){
     if(!s.total)return ['First harvest','Plant Radish, Lettuce, or Barley','seed:radish','radish']
-    if(!s.soldProduce)return ['First sale','Bramble carries stock to the Farm Stand','inventory','farm-stand']
+    if(!s.soldProduce)return ['First sale',founderName(s)+' carries stock to the Farm Stand','inventory','farm-stand']
     if(!ready(s,'spray'))return ['Water Bot',s.blueprints.includes('spray')?'Place a station beside your beds':'Spend 6 XP to unlock watering','blueprints','spray']
     return s.land<parcelsFor(s).length?['Expand · '+s.land+'/'+parcelsFor(s).length,'Buy adjoining land with Coins','land','Land']:['Fields complete','Choose your next farm','maps','sun']
   }
@@ -4222,7 +4416,7 @@ function petControl(s){
 function workerInfo(s,w){
   if(!w)return ''
   const kind=byId(s,w.home)?.kind
-  const portrait=w.role==='pet'?'':w.bot?art(kind,40):kind==='home'?art('caretaker',40):Object.hasOwn(residentArt,kind)?art('resident-'+kind,40):''
+  const portrait=w.role==='pet'?'':w.bot?art(kind,40):kind==='home'?art(s.fieldTree?'clover':'caretaker',40):Object.hasOwn(residentArt,kind)?art('resident-'+kind,40):''
   let detail=row('<span class="farmhand-name">'+portrait+escapeText(w===s.workers[0]?founderName(s):w.name)+'</span>',escapeText(describe(s,w)))
   if(['water','all'].includes(w.role))detail+=row('Water can',w.can+' / '+canCapacity(s,w))
   if(w.role==='all'&&campaign(s)&&w===s.workers[0]){
@@ -4240,7 +4434,7 @@ function workerInfo(s,w){
     '<p>'+(w.disabled?(s.fieldTree?'This bot won’t take new jobs.':'This bot won’t take new jobs or spend fuel to recharge.'):'Finishes its current job before returning to its station.')+'</p>'
   return detail
 }
-const pressInfo=s=>s.fieldTree?'The Farm Stand automatically sells produce delivered by Bramble or a Market Hauler.':(campaign(s)||s.map==='steady')?'Three distinct crops combine their fuel values. Storage lists each contribution.':builds.press.info
+const pressInfo=s=>s.fieldTree?'The Farm Stand automatically sells produce delivered by '+founderName(s)+' or a Market Hauler.':(campaign(s)||s.map==='steady')?'Three distinct crops combine their fuel values. Storage lists each contribution.':builds.press.info
 function book(s,v,inv){
   const page=v.book
   const title={blueprints:'Field Crops unlock tree',seed:'Seed requirements',menu:'Orchard Circuit',inventory:'Farm stores',fuel:'Biofuel market',crew:'Farmhands',goals:'Farm milestones',maps:'Choose a farm',guide:'Help and field guide',tutorial:'Farm tutorial','home-preview':'Before you build','land-pick':'Choose new land',story:'Postcards from Open Range',restore:'Import farm'}[page]
@@ -4342,7 +4536,7 @@ function book(s,v,inv){
       button('close',lesson.id==='automate'?'Back to the farm':'Back to farm')+'</div>'+
       (pending.length?'<details class="tutorial-locked"><summary>'+pending.length+' lessons unlock as you grow</summary><ul>'+pending.map(x=>'<li>'+escapeText(x.title)+' <small>'+escapeText(x.need)+'</small></li>').join('')+'</ul></details>':'')
   }
-  if(page==='guide'&&s.fieldTree)content=button('tutorial','Start tutorial','','primary')+button('blueprints','Unlock tree')+button('story','Read the story')+'<p>Plant in a bed and let Bramble water, harvest, and deliver your crops. Harvests grant XP; deliveries to the Farm Stand earn Coins. Under Land, pick an adjacent parcel and confirm its purchase.</p><p>Tap Move, choose a building, and confirm a new spot. Drag grass to pan, pinch to zoom, or tap 90° to rotate.</p>'
+  if(page==='guide'&&s.fieldTree)content=button('tutorial','Start tutorial','','primary')+button('blueprints','Unlock tree')+button('story','Read the story')+'<p>Plant in a bed and let the caretaker water, harvest, and deliver your crops. Harvests grant XP; deliveries to the Farm Stand earn Coins. Under Land, pick an adjacent parcel and confirm its purchase.</p><p>Tap Move, choose a building, and confirm a new spot. Drag grass to pan, pinch to zoom, or tap 90° to rotate.</p>'
   else if(page==='guide')content=`${button('tutorial','Start tutorial','','primary')}${button('story','Read the story')}<h4>Three colors of sunshine</h4><p>${campaign(s)?'Six crops are planted for you. Use the starting 400 spare parts and 8 biofuel for two bots, or expand the plot and build one bot.':'Select Corn and tap an empty brown bed.'} Drag across beds to plant a row. ${escapeText(founderName(s))} waters, picks and carries the harvest. Each pick earns parts and counts toward new seeds.</p>
   <p>The ${nameOf(s,'press')} takes three different crops. Grow missing colors or trade excess from Storage. A shiny crop is ready. A blue drop needs water. ${campaign(s)?'Water opens each growth stage. '+pressInfo(s)+' Save 140 parts and 4 fuel for a Water Bot.':s.map==='steady'?'In Steady each watering unlocks one stage. Growth stops at the next blue drop. '+pressInfo(s)+' Build Six beds for 16 parts while the corn grows. Save 4 fuel for Water Bot.':'Each crop needs all its water before the growth timer starts.'}</p>
   <h4>Make a village</h4><p>Choose Bots → Water Bot and tap open grass. ${escapeText(founderName(s))} will build it. Keep fuel for charges. Place stations near their targets. A Biofuel Bot must cover the Sunpress. Build more wells and stores to shorten trips.</p>
@@ -4358,8 +4552,8 @@ return {el,escapeText,put,quest,seedInfo,refresh}
 })()
 
 // ui/input.mjs
-const module25=(()=>{
-const {tileAt}=module20
+const module26=(()=>{
+const {tileAt}=module21
 function bindField(canvas,view,getCamera,tap,canPaint,hover=()=>{},leave=()=>{}){
   const fingers=new Map()
   let start=null,drag='',gap=0,last
@@ -4439,7 +4633,7 @@ return {bindField}
 })()
 
 // ui/sound.mjs
-const module26=(()=>{
+const module27=(()=>{
 // Original synthesized cues. No samples, network requests, or simulation state.
 const score={
  on:[[523,0,.15,.028]],
@@ -4497,7 +4691,7 @@ return {orderSound,farmSound,silenceSound,enableSound,chime}
 })()
 
 // ui/main.mjs
-const module27=(()=>{
+const module28=(()=>{
 const {immovable}=module8
 const {parcelChoices}=module5
 const {fuelMinimum,fuelRate,saleCapacity}=module7
@@ -4506,12 +4700,12 @@ const {newFarm,at,byId,radius,ground}=module6
 const {act,available,preview}=module8
 const {advance}=module11
 const {snapshot}=module12
-const {renderer,camera,drawIcon,worldToScreen,movePose,cartProgress}=module20
-const {encode,decode,write,slot,catchUp}=module21
-const {refresh,el,put,seedInfo}=module24
-const {bindField}=module25
-const {categoryLessons,tutorialDeck,unreadTutorials}=module23
-const {chime,enableSound,silenceSound,orderSound,farmSound}=module26
+const {renderer,camera,drawIcon,worldToScreen,movePose,cartProgress}=module21
+const {encode,decode,write,slot,catchUp}=module22
+const {refresh,el,put,seedInfo}=module25
+const {bindField}=module26
+const {categoryLessons,tutorialDeck,unreadTutorials}=module24
+const {chime,enableSound,silenceSound,orderSound,farmSound}=module27
 
 const canvas=el('world'),dialog=el('book')
 const withTree=document.documentElement?.dataset?.progression==='field-crops'
