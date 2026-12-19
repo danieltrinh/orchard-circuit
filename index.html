@@ -2224,9 +2224,8 @@ function can(p,x,y,tilt,pouring,pose){
   }
  }
 }
-function crate(p,x,y,item,filled){
- const {box,r,move}=p
- if(filled&&item)move(x,y-3,()=>{p.c.scale(.51,.51);fruit(p,item)})
+function crate(p,x,y){
+ const {box,r}=p
  box('#bc8753',x-7,y,15,8,ink)
  r('#e5b878',x-7,y,15,2);r('#846647',x-6,y+4,13,1)
  r('#edbd78',x-5,y+2,2,5);r('#edbd78',x+4,y+2,2,5)
@@ -2291,7 +2290,7 @@ function drawClover(p,pose){
      const hand=arm(1,holding?12:watering?14:refill?9:gather?13:striking?12:pose.swing,
       holding?(action==='unload'?Math.round(6*work-2):-3):watering?1:refill?5:gather?6:striking?Math.round(-10+13*ease(work)):-pose.stretch*9)
      if(watering||refill)can(p,side?hand.x+1:9,hand.y+1,watering?Math.round(2+pose.work*2):0,watering,pose)
-     if(holding)crate(p,side?hand.x-2:0,hand.y+1,pose.item,pose.carrying)
+     if(holding&&!pose.item)crate(p,side?hand.x-2:0,hand.y+1)
      if(gather){
        if(pose.motion&&work>.57&&work<.84&&pose.item)move(hand.x+2,hand.y-2,()=>{p.c.scale(.45,.45);fruit(p,pose.item)})
        else r('#9b643d',hand.x+2,hand.y+3,2,2)
@@ -2353,6 +2352,12 @@ function drawClover(p,pose){
        r('#d0df8d',ex+8,-23,2)
 
      })
+     // The same crop icon used on seed cards reads as cargo even at farm zoom.
+     // Draw it in front so the pot and a crate never hide the crop silhouette.
+     if(pose.carrying&&pose.item){
+       const cargoX=side?hand.x+5:back?-12:5
+       move(cargoX,hand.y-3,()=>{p.c.scale(.82,.82);fruit(p,pose.item)})
+     }
    })
  },flip)
 }

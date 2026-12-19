@@ -2,6 +2,7 @@
 
 ## Clover takes his time
 - Clover now walks at a gentler pace with visible footfalls, even when Reduced Motion is on. His round clay head, leaf sprout, apron and boots are easier to recognize at farm zoom.
+- Clover carries the recognizable crop icon in his hands so the harvest stays visible on its way to the Farm Stand.
 - The new walk and work poses affect only Clover. Bots, the original Pilot and existing saves are unchanged.
 
 ## Move buildings without chasing an idle moment
